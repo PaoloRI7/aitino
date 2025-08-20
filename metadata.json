@@ -1,0 +1,6 @@
+{
+  "name": "AiTino Mistral",
+  "description": "Un'applicazione che permette agli studenti di caricare foto di pagine di libri di testo per generare riassunti, spiegazioni audio, carte della memoria e quiz. Con account personale, libreria per salvare le sessioni di studio, e strumenti di evidenziazione. Con tecnologia AiTino, il tuo gattino mago personale per lo studio!",
+  "requestFramePermissions": [],
+  "prompt": ""
+}

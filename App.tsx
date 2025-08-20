@@ -1,0 +1,689 @@
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Header } from './components/Header';
+import { PageGallery } from './components/PageGallery';
+import { StudyAids } from './components/StudyAids';
+import { Loader } from './components/Loader';
+import { processImageWithCorners } from './services/imageProcessor';
+import { generateStudyAids, startChatSession, continueChatStream, endChatSession } from './services/geminiService';
+import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
+import { MistralIcon, PlusCircleIcon, SaveIcon } from './components/IconComponents';
+import { CornerSelector } from './components/CornerSelector';
+import { AnimatedBackground } from './components/AnimatedBackground';
+import { resizeImage } from './services/imageResizer';
+import { LibraryView } from './components/LibraryView';
+import { saveSession as saveSessionToStorage, getSessions, uploadPageImage } from './services/storageService';
+import { UserMenu } from './components/UserMenu';
+import { CreditsView } from './components/CreditsView';
+import { BottomNavBar, ActiveTab } from './components/BottomNavBar';
+import { ConfirmationModal } from './components/ConfirmationModal';
+import { PromptModal } from './components/PromptModal';
+import { useAuth } from './components/AuthContext';
+import { AuthView } from './components/AuthView';
+
+
+type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits';
+
+interface ImageToCrop {
+    url: string;
+    bitmap: ImageBitmap;
+}
+
+const MAX_FILE_SIZE_MB = 20;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+
+export default function App() {
+  const { user } = useAuth();
+  const [mainView, setMainView] = useState<MainView>('splash');
+  const [previousMainView, setPreviousMainView] = useState<MainView>('upload');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('summary');
+  
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false); // For AI generation
+  const [error, setError] = useState<string | null>(null);
+  const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
+  const [countdown, setCountdown] = useState(0);
+  
+  const [processedPages, setProcessedPages] = useState<ProcessedPage[]>([]);
+  const [studyContent, setStudyContent] = useState<StudyContent | null>(null);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  const [isAnswering, setIsAnswering] = useState<boolean>(false);
+  const [imageToCrop, setImageToCrop] = useState<ImageToCrop | null>(null);
+  
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  
+  const [authView, setAuthView] = useState<'login' | 'register' | null>(null);
+
+  const [confirmation, setConfirmation] = useState<{
+    title: string;
+    message: React.ReactNode;
+    confirmText: string;
+    cancelText?: string;
+    onConfirm: () => void;
+    onCancel: () => void;
+    confirmButtonClass?: string;
+  } | null>(null);
+
+  const [prompt, setPrompt] = useState<{
+    title: string;
+    message: React.ReactNode;
+    confirmText?: string;
+    onConfirm: (value: string) => void;
+    onCancel: () => void;
+  } | null>(null);
+
+
+  useEffect(() => {
+    const setAppHeight = () => {
+      document.documentElement.style.setProperty('--app-height', `${window.innerHeight}px`);
+    };
+    window.addEventListener('resize', setAppHeight);
+    setAppHeight();
+    return () => {
+      window.removeEventListener('resize', setAppHeight);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+        if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+            setIsUserMenuOpen(false);
+        }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+  
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    // Start countdown only when a retry action is set and there's no active countdown.
+    if (retryAction && countdown === 0) {
+        setCountdown(3);
+    } else if (countdown > 0) {
+        timer = setTimeout(() => setCountdown(c => c - 1), 1000);
+    }
+    return () => clearTimeout(timer);
+  }, [retryAction, countdown]);
+
+  const navigateTo = useCallback((view: MainView) => {
+    setPreviousMainView(mainView);
+    setMainView(view);
+  }, [mainView]);
+
+  const goBack = useCallback(() => {
+    // Prevent going back to splash screen
+    if (previousMainView === 'splash') {
+      setMainView('upload');
+    } else {
+      setMainView(previousMainView);
+    }
+  }, [previousMainView]);
+
+  useEffect(() => {
+      // If the user successfully logs in while the auth modal is open, close it.
+      if (user && authView) {
+          setAuthView(null);
+      }
+  }, [user, authView]);
+
+
+  const handleFileSelect = useCallback(async (file: File) => {
+    if (imageToCrop) imageToCrop.bitmap.close();
+    setImageToCrop(null);
+    setIsProcessing(true);
+    setError(null);
+    setRetryAction(null);
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+        setError(`L'immagine è troppo grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Prova con un'immagine più piccola (max ${MAX_FILE_SIZE_MB}MB) per evitare problemi di stabilità.`);
+        setIsProcessing(false);
+        return;
+    }
+
+    try {
+        const resizedImage = await resizeImage(file, 1280);
+        setImageToCrop(resizedImage);
+    } catch (e) {
+        const errorMessage = e instanceof Error ? e.message : "Impossibile caricare l'immagine.";
+        setError(errorMessage);
+    } finally {
+        setIsProcessing(false);
+    }
+  }, [imageToCrop]);
+
+  const handleCropCancel = useCallback(() => {
+    if (imageToCrop) imageToCrop.bitmap.close();
+    setImageToCrop(null);
+  }, [imageToCrop]);
+
+  const handleCropConfirm = useCallback(async (points: Point[]) => {
+    if (!imageToCrop) return;
+    
+    setIsProcessing(true);
+    setError(null);
+    const imageToProcess = imageToCrop;
+    setImageToCrop(null);
+
+    try {
+        const processedUrl = await processImageWithCorners(imageToProcess.bitmap, points);
+        const base64 = processedUrl.split(',')[1];
+        if (!base64) throw new Error('Impossibile estrarre base64.');
+
+        const newPage: ProcessedPage = {
+            id: `${Date.now()}-${Math.random()}`,
+            processedUrl,
+            base64,
+        };
+        
+        setProcessedPages(prev => [...prev, newPage]);
+
+    } catch (e) {
+        console.error(e);
+        setError('Impossibile elaborare la pagina. Riprova.');
+    } finally {
+        imageToProcess.bitmap.close();
+        setIsProcessing(false);
+    }
+  }, [imageToCrop]);
+
+  const handleRemovePage = useCallback((id: string) => {
+    setProcessedPages(prev => prev.filter(p => p.id !== id));
+  }, []);
+
+  const handleStartStudy = useCallback(async () => {
+    if (processedPages.length === 0) return;
+
+    setIsLoading(true);
+    setError(null);
+    setRetryAction(null);
+    setStudyContent(null);
+    setChatHistory([]);
+    setCurrentSessionId(null);
+    setActiveTab('summary');
+
+    try {
+      const imagesBase64 = processedPages.map(p => p.base64);
+      const { summary, flashcards, quiz, keyPoints } = await generateStudyAids(imagesBase64);
+
+      setStudyContent({ summary, flashcards, quiz, keyPoints });
+
+      // Create initial chat history with context for the AI
+      const systemPromptText = `You are an AI assistant specialized in Q&A for students. The student has just uploaded images of some book pages. You have already provided a summary, flashcards, and a quiz. The summary of the content is: "${summary}". Now, answer the student's follow-up questions clearly and concisely based on the context of the provided summary. Do not explicitly refer to the summary. Just use the information to formulate your answers. Respond in Italian.`;
+      
+      startChatSession(systemPromptText);
+
+      const displaySystemMessage: ChatMessage = { 
+        role: 'system', 
+        text: `Sei un assistente IA specializzato in Domande e Risposte. Basandoti sul materiale fornito, rispondi alle domande dello studente.`
+      };
+      setChatHistory([displaySystemMessage]);
+      
+      navigateTo('studying');
+    } catch (e) {
+      console.error(e);
+      setError('Impossibile generare il materiale di studio. La connessione con i server magici è fallita.');
+      setRetryAction(() => () => handleStartStudy());
+    } finally {
+      setIsLoading(false);
+    }
+  }, [processedPages, navigateTo]);
+
+  const handleSendMessage = useCallback(async (message: string) => {
+    if (isAnswering) return;
+    
+    setIsAnswering(true);
+    const newUserMessage: ChatMessage = { role: 'user', text: message };
+    setChatHistory(prev => [...prev, newUserMessage]);
+    
+    try {
+        const responseStream = await continueChatStream(message);
+        
+        let modelResponseText = '';
+        setChatHistory(prev => [...prev, { role: 'model', text: '' }]);
+        
+        for await (const chunk of responseStream) {
+            const chunkText = chunk.text;
+            if (chunkText) {
+                modelResponseText += chunkText;
+                setChatHistory(prev => {
+                    const newHistory = [...prev];
+                    if (newHistory.length > 0 && newHistory[newHistory.length - 1].role === 'model') {
+                        newHistory[newHistory.length - 1].text = modelResponseText;
+                    }
+                    return newHistory;
+                });
+            }
+        }
+    } catch (e) {
+        const errorText = e instanceof Error ? e.message : 'Si è verificato un errore sconosciuto.';
+        setChatHistory(prev => [...prev, { role: 'model', text: `Scusa, ho riscontrato un errore: ${errorText}` }]);
+    } finally {
+        setIsAnswering(false);
+    }
+}, [isAnswering]);
+
+
+  const resetStateAndGoToUpload = () => {
+    if (imageToCrop) imageToCrop.bitmap.close();
+    endChatSession();
+    setImageToCrop(null);
+    setMainView('upload');
+    setPreviousMainView('upload');
+    setActiveTab('summary');
+    setIsProcessing(false);
+    setIsLoading(false);
+    setError(null);
+    setRetryAction(null);
+    setCountdown(0);
+    setProcessedPages([]);
+    setStudyContent(null);
+    setChatHistory([]);
+    setCurrentSessionId(null);
+  };
+  
+  const handleRetry = () => {
+    if (!retryAction) return;
+    
+    const actionToRetry = retryAction;
+    setError(null);
+    setRetryAction(null);
+    setCountdown(0);
+    
+    actionToRetry();
+  };
+
+  const handleSaveSession = useCallback(async (): Promise<void> => {
+    if (!studyContent || processedPages.length === 0) return;
+    if (!user) {
+        setConfirmation({
+          title: "Accesso Richiesto",
+          message: "Devi effettuare l'accesso per salvare le tue sessioni di studio. Vuoi accedere o registrarti ora?",
+          confirmText: "Accedi",
+          cancelText: "Annulla",
+          confirmButtonClass: 'bg-teal-500 hover:bg-teal-600',
+          onConfirm: () => {
+            setConfirmation(null);
+            setAuthView('login');
+          },
+          onCancel: () => {
+            setConfirmation(null);
+          }
+        });
+        return;
+    }
+
+    setIsLoading(true);
+    let pagesWithPublicUrl: ProcessedPage[];
+    try {
+        pagesWithPublicUrl = await Promise.all(
+            processedPages.map(async (page) => {
+                if (page.publicUrl) return page;
+                const publicUrl = await uploadPageImage(user, page);
+                return { ...page, publicUrl };
+            })
+        );
+        setProcessedPages(pagesWithPublicUrl);
+    } catch (e) {
+        console.error('Failed to upload images', e);
+        setError("Impossibile caricare le immagini della sessione. Riprova.");
+        setIsLoading(false);
+        return;
+    }
+  
+    return new Promise(async (resolve) => {
+      if (!currentSessionId) {
+          setPrompt({
+              title: "Salva Sessione di Studio",
+              message: "Inserisci un titolo per questa sessione:",
+              confirmText: "Salva",
+              onConfirm: async (title) => {
+                  setPrompt(null);
+                  if (!title.trim()) {
+                      setIsLoading(false);
+                      resolve();
+                      return;
+                  };
+  
+                  const session = {
+                      title,
+                      pages: pagesWithPublicUrl,
+                      content: studyContent,
+                  };
+                  const savedSession = await saveSessionToStorage(user, session);
+                  setCurrentSessionId(savedSession.id);
+                  setIsLoading(false);
+                  resolve();
+              },
+              onCancel: () => {
+                  setPrompt(null);
+                  setIsLoading(false);
+                  resolve();
+              }
+          });
+      } else {
+          try {
+            const sessions = await getSessions(user);
+            const currentSessionData = sessions.find(s => s.id === currentSessionId);
+            
+            const session = {
+              id: currentSessionId,
+              title: currentSessionData?.title || 'Sessione Aggiornata',
+              pages: pagesWithPublicUrl,
+              content: studyContent,
+            };
+            await saveSessionToStorage(user, session);
+            resolve();
+          } catch(e) {
+             setError("Impossibile aggiornare la sessione.");
+             resolve();
+          } finally {
+             setIsLoading(false);
+          }
+      }
+    });
+  }, [studyContent, processedPages, currentSessionId, user]);
+
+  const handleStartNewSession = () => {
+    const hasUnsavedContent = mainView === 'studying' && studyContent && !currentSessionId && !!user;
+    const hasContentToReset = processedPages.length > 0 || (mainView === 'studying' && studyContent);
+
+    if (hasUnsavedContent) {
+      setConfirmation({
+        title: "Salvare sessione corrente?",
+        message: "Vuoi salvare la sessione di studio corrente prima di iniziarne una nuova?",
+        confirmText: "Salva e continua",
+        cancelText: "Non salvare",
+        confirmButtonClass: 'bg-teal-500 hover:bg-teal-600',
+        onConfirm: () => {
+          setConfirmation(null);
+          setPrompt({
+            title: "Salva Sessione di Studio",
+            message: "Inserisci un titolo per questa sessione:",
+            confirmText: "Salva e Inizia",
+            onConfirm: async (title) => {
+                setPrompt(null);
+                if (!title.trim() || !user) return;
+                
+                setIsLoading(true);
+                try {
+                    const pagesWithPublicUrl = await Promise.all(
+                        processedPages.map(p => p.publicUrl ? p : uploadPageImage(user, p).then(url => ({...p, publicUrl: url})))
+                    );
+                    
+                    const session = {
+                        title,
+                        pages: pagesWithPublicUrl,
+                        content: studyContent!,
+                    };
+                    await saveSessionToStorage(user, session);
+                    resetStateAndGoToUpload();
+                } catch (e) {
+                    setError("Impossibile salvare la sessione. Riprova.");
+                } finally {
+                    setIsLoading(false);
+                }
+            },
+            onCancel: () => {
+                setPrompt(null);
+            }
+          });
+        },
+        onCancel: () => {
+            resetStateAndGoToUpload();
+            setConfirmation(null);
+        },
+      });
+    } else if (hasContentToReset) {
+      setConfirmation({
+        title: "Iniziare una nuova sessione?",
+        message: "Sei sicuro di voler iniziare una nuova sessione? La sessione attuale verrà terminata.",
+        confirmText: "Sì, inizia",
+        onConfirm: () => {
+          resetStateAndGoToUpload();
+          setConfirmation(null);
+        },
+        onCancel: () => setConfirmation(null),
+      });
+    } else {
+      resetStateAndGoToUpload();
+    }
+  };
+
+
+  const handleLoadSession = useCallback((session: StudySession) => {
+    const pagesForApp: ProcessedPage[] = session.pages.map(p => ({
+        id: p.publicUrl,
+        publicUrl: p.publicUrl,
+        processedUrl: p.publicUrl,
+        base64: '', // not available from storage
+    }));
+    setProcessedPages(pagesForApp);
+    setStudyContent(session.content);
+    setCurrentSessionId(session.id);
+    setChatHistory([]);
+    setActiveTab('summary');
+    navigateTo('studying');
+  }, [navigateTo]);
+
+  const handleUpdateSummaryHtml = useCallback((html: string) => {
+    setStudyContent(prev => prev ? { ...prev, summaryHtml: html } : null);
+  }, []);
+  
+  const handleMenuClick = () => {
+    setIsUserMenuOpen(prev => !prev);
+  };
+
+  const handleAuthRequest = (mode: 'login' | 'register') => {
+    setAuthView(mode);
+    setIsUserMenuOpen(false);
+  }
+
+  const renderMainContent = () => {
+    switch(mainView) {
+      case 'upload':
+        return renderUploadView();
+      case 'studying':
+        return renderStudyView();
+      case 'library':
+        return <LibraryView onLoadSession={handleLoadSession} onClose={goBack} onLoginRequest={() => handleAuthRequest('login')} />;
+      case 'credits':
+        return <CreditsView onClose={goBack} />;
+      default:
+        return renderUploadView();
+    }
+  }
+
+  const renderUploadView = () => (
+    <>
+      <div className="text-center">
+        <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-2">Che la magia dello studio abbia inizio! ✨</h2>
+        <p className="text-slate-600 max-w-2xl mx-auto mb-8">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
+      </div>
+      <div className="mb-8"><PageGallery pages={processedPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading} isProcessing={isProcessing} /></div>
+      {processedPages.length > 0 && (
+          <div className="text-center">
+              <button onClick={handleStartStudy} disabled={isLoading || isProcessing} className="px-10 py-4 text-lg bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed">
+                  Studia Ora ({processedPages.length} {processedPages.length === 1 ? 'pagina' : 'pagine'})
+              </button>
+          </div>
+      )}
+      <div className="mt-12 text-center text-slate-500 flex items-center justify-center gap-2"><MistralIcon className="w-6 h-6 text-orange-500" /><span>Magia potenziata da Mistral AI</span></div>
+    </>
+  );
+
+  const renderStudyView = () => (
+    studyContent ?
+      <StudyAids 
+        content={studyContent} 
+        activeTab={activeTab}
+        chatHistory={chatHistory} 
+        onSendMessage={handleSendMessage} 
+        isAnswering={isAnswering} 
+        onUpdateSummary={handleUpdateSummaryHtml}
+      />
+    : <div className="text-center p-8 text-slate-600">Nessun contenuto di studio da visualizzare. <button onClick={resetStateAndGoToUpload} className="text-teal-600 font-bold">Inizia una nuova sessione</button>.</div>
+  );
+  
+  const renderSplashView = () => (
+      <div 
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center p-8"
+      >
+        <img 
+          src="/media/pentolone.svg" 
+          alt="AiTino gattino mago" 
+          className="w-48 h-48 md:w-56 md:w-56 mb-6 drop-shadow-2xl animate-fade-in-down animate-cauldron-bob" 
+        />
+        <h1 
+          className="text-5xl md:text-6xl font-extrabold text-slate-800 mb-3 animate-fade-in-down" 
+          style={{ animationDelay: '0.2s', textShadow: '2px 2px 4px rgba(0,0,0,0.1)' }}
+        >
+          AiTino
+        </h1>
+        <p 
+          className="text-lg md:text-xl text-slate-600 mb-10 animate-fade-in-up" 
+          style={{ animationDelay: '0.4s' }}
+        >
+          Il tuo assistente magico per lo studio!
+        </p>
+        <button 
+          onClick={() => setMainView('upload')} 
+          className="px-10 py-4 text-xl bg-gradient-to-br from-yellow-400 to-orange-500 text-white font-bold rounded-full shadow-xl shadow-yellow-500/40 hover:shadow-2xl hover:from-yellow-500 hover:to-orange-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 animate-fade-in-up animate-pulse-grow" 
+          style={{ animationDelay: '0.6s' }}
+        >
+          Inizia l'Avventura ✨
+        </button>
+      </div>
+  );
+
+  const isChatViewActive = mainView === 'studying' && activeTab === 'qa';
+
+  return (
+    <div className="flex flex-col font-sans overflow-hidden" style={{ height: 'var(--app-height, 100vh)' }}>
+      <AnimatedBackground />
+
+      {mainView === 'splash' ? (
+        renderSplashView()
+      ) : (
+        <>
+            {imageToCrop && <CornerSelector imageUrl={imageToCrop.url} onConfirm={handleCropConfirm} onCancel={handleCropCancel} />}
+            
+            {!imageToCrop && (
+                <>
+                    <Header onNavigateHome={handleStartNewSession} onMenuClick={handleMenuClick} />
+                    <main className={`flex-grow relative z-10 ${isChatViewActive ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                        {isLoading ? (
+                        <Loader />
+                        ) : (
+                            <div className="container mx-auto p-4 md:p-8 h-full">
+                            <div>
+                        {(mainView === 'studying' || (mainView === 'upload' && processedPages.length > 0)) && (
+                        <div className="flex justify-end gap-2 mb-4">
+                            {mainView === 'studying' && studyContent && (
+                                <button
+                                onClick={handleSaveSession}
+                                className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
+                                aria-label="Salva Sessione"
+                                >
+                                <SaveIcon className="w-5 h-5"/>
+                                <span>Salva Sessione</span>
+                                </button>
+                            )}
+                            <button
+                            onClick={handleStartNewSession}
+                            className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
+                            aria-label="Inizia una nuova sessione di studio"
+                            >
+                            <PlusCircleIcon className="w-5 h-5"/>
+                            <span>Nuova Sessione</span>
+                            </button>
+                        </div>
+                        )}
+                    
+                        <div className={`bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 transition-all duration-500 flex flex-col ${mainView !== 'upload' ? 'h-full' : ''}`}>
+                        {error && (
+                            <div className="text-center text-red-500 bg-red-50 p-4 rounded-lg m-4">
+                            <p className="font-semibold">Oh no! Si è verificato un errore</p>
+                            <p>{error}</p>
+                            {retryAction ? (
+                                <button
+                                    onClick={handleRetry}
+                                    disabled={countdown > 0}
+                                    className="mt-4 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition disabled:bg-red-300 disabled:cursor-not-allowed"
+                                >
+                                    {countdown > 0 ? `Riprova tra ${countdown}...` : "Riprova"}
+                                </button>
+                            ) : (
+                                <button onClick={resetStateAndGoToUpload} className="mt-4 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition">Ricomincia</button>
+                            )}
+                            </div>
+                        )}
+                        {!error && renderMainContent()}
+                            </div>
+                            </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {!isLoading && (mainView === 'studying' || mainView === 'upload') && (
+                        <div className="relative z-20">
+                            <BottomNavBar 
+                                activeTab={activeTab}
+                                setActiveTab={setActiveTab}
+                                isStudyView={mainView === 'studying'}
+                            />
+                        </div>
+                    )}
+                </>
+            )}
+
+            {isUserMenuOpen && (
+                <div ref={menuRef}>
+                    <UserMenu
+                        onNavigate={(view) => {
+                            navigateTo(view as MainView);
+                            setIsUserMenuOpen(false);
+                        }}
+                        onNewSession={() => {
+                            handleStartNewSession();
+                            setIsUserMenuOpen(false);
+                        }}
+                        onAuthClick={handleAuthRequest}
+                        onClose={() => setIsUserMenuOpen(false)}
+                    />
+                </div>
+            )}
+        </>
+      )}
+      {authView && (
+        <AuthView 
+            initialMode={authView}
+            onClose={() => setAuthView(null)}
+        />
+      )}
+      {confirmation && (
+        <ConfirmationModal
+          isOpen={!!confirmation}
+          title={confirmation.title}
+          message={confirmation.message}
+          confirmText={confirmation.confirmText}
+          cancelText={confirmation.cancelText}
+          onConfirm={confirmation.onConfirm}
+          onCancel={confirmation.onCancel}
+          confirmButtonClass={confirmation.confirmButtonClass}
+        />
+      )}
+      {prompt && (
+        <PromptModal
+          isOpen={!!prompt}
+          title={prompt.title}
+          message={prompt.message}
+          confirmText={prompt.confirmText}
+          onConfirm={prompt.onConfirm}
+          onCancel={prompt.onCancel}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,101 @@
+
+
+export interface Flashcard {
+  term: string;
+  definition: string;
+  emoji: string;
+}
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  answer: string;
+}
+
+export interface ProcessedPage {
+  id: string; // client-side ID
+  processedUrl: string; // Data URL for display and upload
+  base64: string; // Kept in-memory for AI call
+  publicUrl?: string; // Supabase storage URL, available after saving
+}
+
+export interface StudyContent {
+  summary: string; // Plain text for audio player
+  summaryHtml?: string; // HTML with highlights for display
+  flashcards: Flashcard[];
+  quiz: QuizQuestion[];
+  keyPoints: string[];
+}
+
+export interface ChatMessage {
+  role: 'user' | 'model' | 'system';
+  text: string;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface StudySession {
+  id: string; // Database-generated UUID
+  user_id: string;
+  title: string;
+  created_at: string; // ISO date string from database
+  pages: { publicUrl: string }[]; // Store only essential info
+  content: StudyContent;
+}
+
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export interface Database {
+  public: {
+    Tables: {
+      study_sessions: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          created_at: string;
+          pages: Json; // Stored as JSONB
+          content: Json; // Stored as JSONB
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          created_at?: string;
+          pages: Json;
+          content: Json;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          created_at?: string;
+          pages?: Json;
+          content?: Json;
+        };
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+}

@@ -1,0 +1,111 @@
+import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
+import { supabase } from '../services/supabaseClient';
+import type { Session, User, AuthError, SignUpWithPasswordCredentials } from '@supabase/supabase-js';
+
+interface AuthContextType {
+    session: Session | null;
+    user: User | null;
+    loading: boolean;
+    error: AuthError | null;
+    signIn: (credentials: SignUpWithPasswordCredentials) => Promise<void>;
+    signUp: (credentials: SignUpWithPasswordCredentials) => Promise<void>;
+    signOut: () => Promise<void>;
+    clearError: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+    const [session, setSession] = useState<Session | null>(null);
+    const [user, setUser] = useState<User | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<AuthError | null>(null);
+
+    useEffect(() => {
+        if (!supabase) {
+            setLoading(false);
+            return;
+        }
+
+        const getSession = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            setSession(session);
+            setUser(session?.user ?? null);
+            setLoading(false);
+        };
+        
+        getSession();
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            setSession(session);
+            setUser(session?.user ?? null);
+        });
+
+        return () => subscription.unsubscribe();
+    }, []);
+    
+    const clearError = () => setError(null);
+    
+    const createNotConfiguredError = (): AuthError => ({
+        name: 'AuthConfigurationError',
+        message: "Supabase non è configurato. Controlla le variabili d'ambiente."
+    } as AuthError);
+
+    const signIn = async (credentials: SignUpWithPasswordCredentials) => {
+        if (!supabase) {
+            setError(createNotConfiguredError());
+            return;
+        }
+        setError(null);
+        setLoading(true);
+        const { error } = await supabase.auth.signInWithPassword(credentials);
+        if (error) setError(error);
+        setLoading(false);
+    };
+
+    const signUp = async (credentials: SignUpWithPasswordCredentials) => {
+        if (!supabase) {
+            setError(createNotConfiguredError());
+            return;
+        }
+        setError(null);
+        setLoading(true);
+        const { error } = await supabase.auth.signUp(credentials);
+        if (error) setError(error);
+        setLoading(false);
+    };
+
+    const signOut = async () => {
+        if (!supabase) {
+            setError(createNotConfiguredError());
+            return;
+        }
+        setError(null);
+        await supabase.auth.signOut();
+    };
+
+    const value = {
+        session,
+        user,
+        loading,
+        error,
+        signIn,
+        signUp,
+        signOut,
+        clearError,
+    };
+
+    return (
+        <AuthContext.Provider value={value}>
+            {children}
+        </AuthContext.Provider>
+    );
+};
+
+export const useAuth = (): AuthContextType => {
+    const context = useContext(AuthContext);
+    if (context === undefined) {
+        throw new Error('useAuth must be used within an AuthProvider');
+    }
+    return context;
+};
