@@ -43,6 +43,12 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 VITE_MISTRAL_API_KEY=your_mistral_api_key
 ```
 
+**IMPORTANTE**: Su EasyPanel, devi configurare queste variabili in due posti:
+1. **Build Args**: Nella sezione "Build Arguments" durante la creazione del servizio
+2. **Environment Variables**: Nella sezione "Environment Variables" (opzionale per il runtime)
+
+Le variabili VITE_ sono necessarie durante il build per essere incorporate nell'applicazione.
+
 ### Passo 5: Configurazione Rete
 
 1. **Port**: `80` (porta esposta dal container)

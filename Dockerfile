@@ -5,6 +5,16 @@ FROM node:18-alpine AS builder
 
 WORKDIR /app
 
+# Definisci gli ARG per le variabili d'ambiente necessarie al build
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_MISTRAL_API_KEY
+
+# Esporta le variabili d'ambiente per il processo di build
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
+ENV VITE_MISTRAL_API_KEY=$VITE_MISTRAL_API_KEY
+
 # Copia i file di configurazione delle dipendenze
 COPY package*.json ./
 
