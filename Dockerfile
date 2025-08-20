@@ -8,8 +8,8 @@ WORKDIR /app
 # Copia i file di configurazione delle dipendenze
 COPY package*.json ./
 
-# Installa le dipendenze
-RUN npm ci --only=production
+# Installa le dipendenze (incluse devDependencies per il build)
+RUN npm ci
 
 # Copia il codice sorgente
 COPY . .
