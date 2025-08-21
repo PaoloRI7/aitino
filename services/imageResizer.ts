@@ -79,14 +79,15 @@ export const resizeImage = async (
         ctx.drawImage(resizedBitmap, 0, 0);
         const url = canvas.toDataURL('image/jpeg', 0.9);
         
-        console.log('[IMAGE_RESIZER] Dimensioni originali:', { width, height });
-        console.log('[IMAGE_RESIZER] Dimensioni ridimensionate:', { 
+        console.log('[IMAGE_RESIZER] Dimensioni originali file:', originalDims);
+        console.log('[IMAGE_RESIZER] Dimensioni calcolate per ridimensionamento:', { width, height });
+        console.log('[IMAGE_RESIZER] Dimensioni effettive ImageBitmap:', { 
             width: resizedBitmap.width, 
             height: resizedBitmap.height 
         });
-        console.log('[IMAGE_RESIZER] Fattore di scala:', {
-            scaleX: resizedBitmap.width / width,
-            scaleY: resizedBitmap.height / height
+        console.log('[IMAGE_RESIZER] Fattore di scala rispetto all\'originale:', {
+            scaleX: resizedBitmap.width / originalDims.width,
+            scaleY: resizedBitmap.height / originalDims.height
         });
 
         // L'ImageBitmap restituito è già quello ridimensionato.

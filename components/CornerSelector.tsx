@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import type { Point } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { Point } from "../types";
 
 interface CornerSelectorProps {
   imageUrl: string;
@@ -7,64 +7,232 @@ interface CornerSelectorProps {
   onCancel: () => void;
 }
 
-export const CornerSelector: React.FC<CornerSelectorProps> = ({ imageUrl, onConfirm, onCancel }) => {
+type Box = { left: number; top: number; width: number; height: number };
+
+export const CornerSelector: React.FC<CornerSelectorProps> = ({
+  imageUrl,
+  onConfirm,
+  onCancel,
+}) => {
+  // Punti in coordinate IMMAGINE (pixel del bitmap passato al processor)
   const [points, setPoints] = useState<Point[]>([]);
-  const imageRef = useRef<HTMLImageElement>(null);
-  const draggingPointIndexRef = useRef<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
 
-  const getPointFromEvent = (e: React.PointerEvent<HTMLElement>): Point | null => {
-    if (!imageRef.current) return null;
-    const rect = imageRef.current.getBoundingClientRect();
-    const scaleX = imageRef.current.naturalWidth / rect.width;
-    const scaleY = imageRef.current.naturalHeight / rect.height;
+  // Riferimenti
+  const containerRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const draggingIndexRef = useRef<number | null>(null);
 
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
+  // Dimensioni naturali (bitmap reale)
+  const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
 
-    const clampedX = Math.max(0, Math.min(x, imageRef.current.naturalWidth));
-    const clampedY = Math.max(0, Math.min(y, imageRef.current.naturalHeight));
+  // Rettangolo della VERA immagine renderizzata dentro all'elemento <img> con object-contain
+  // (offset + size relativi al container)
+  const [renderedBox, setRenderedBox] = useState<Box>({ left: 0, top: 0, width: 0, height: 0 });
 
-    return { x: clampedX, y: clampedY };
+  // ---------------------------------------------------------------------------
+  // Calcolo del "rendered image box" per object-fit: contain
+  // ---------------------------------------------------------------------------
+  const computeRenderedBox = () => {
+    const cont = containerRef.current;
+    const img = imageRef.current;
+    if (!cont || !img) return;
+
+    // Leggi rect del container (l'elemento <img> con object-contain riempie il container,
+    // ma la bitmap visibile è centrata dentro con margini: dobbiamo calcolare quella)
+    const cr = cont.getBoundingClientRect();
+
+    const boxW = cr.width;
+    const boxH = cr.height;
+    const natW = naturalSize.w || img.naturalWidth;
+    const natH = naturalSize.h || img.naturalHeight;
+
+    if (!boxW || !boxH || !natW || !natH) {
+      setRenderedBox({ left: 0, top: 0, width: 0, height: 0 });
+      return;
+    }
+
+    // object-fit: contain => scala = min(boxW/natW, boxH/natH)
+    const scale = Math.min(boxW / natW, boxH / natH);
+    const renderW = natW * scale;
+    const renderH = natH * scale;
+
+    // object-position: center (default) => centriamo
+    const offsetLeft = (boxW - renderW) / 2;
+    const offsetTop = (boxH - renderH) / 2;
+
+    // Posizionamento relativo al container
+    setRenderedBox({
+      left: offsetLeft,
+      top: offsetTop,
+      width: renderW,
+      height: renderH,
+    });
   };
 
-  const handleContainerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (points.length < 4 && draggingPointIndexRef.current === null) {
-      const point = getPointFromEvent(e);
-      if (point) {
-        setPoints(prev => [...prev, point]);
-        if (error) setError(null);
+  // onload immagine: prendo dimensioni naturali e calcolo il rendered box
+  const onImageLoad = () => {
+    const img = imageRef.current;
+    if (!img) return;
+    setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
+    // usa rAF per leggere layout stabilizzato
+    requestAnimationFrame(() => computeRenderedBox());
+  };
+
+  // Osserva resize del container / img / parent
+  useEffect(() => {
+    const cont = containerRef.current;
+    const img = imageRef.current;
+    if (!cont) return;
+
+    const obs = new ResizeObserver(() => requestAnimationFrame(() => computeRenderedBox()));
+    obs.observe(cont);
+    if (img) obs.observe(img);
+    if (cont.parentElement) obs.observe(cont.parentElement);
+    return () => obs.disconnect();
+  }, []);
+
+  // Fallback + viewport visuale (zoom/toolbar)
+  useEffect(() => {
+    const handler = () => requestAnimationFrame(() => computeRenderedBox());
+    window.addEventListener("resize", handler, { passive: true });
+    window.addEventListener("scroll", handler, { passive: true });
+    const vv = (window as any).visualViewport as VisualViewport | undefined;
+    if (vv) {
+      vv.addEventListener("resize", handler);
+      vv.addEventListener("scroll", handler);
+    }
+    return () => {
+      window.removeEventListener("resize", handler);
+      window.removeEventListener("scroll", handler);
+      if (vv) {
+        vv.removeEventListener("resize", handler);
+        vv.removeEventListener("scroll", handler);
       }
+    };
+  }, []);
+
+  // Reset punti quando cambia immagine
+  useEffect(() => {
+    setPoints([]);
+    setError(null);
+    // renderedBox ricalcolato a onload
+  }, [imageUrl]);
+
+  // ---------------------------------------------------------------------------
+  // Mapping coordinate: eventi -> coordinate IMMAGINE usando SVG CTM
+  // ---------------------------------------------------------------------------
+  const eventToImagePoint = (ev: React.PointerEvent | PointerEvent): Point | null => {
+    const svg = svgRef.current;
+    const cont = containerRef.current;
+    if (!svg || !cont || !naturalSize.w || !naturalSize.h) return null;
+
+    // Verifica click dentro al renderedBox (in px container)
+    const cr = cont.getBoundingClientRect();
+    const xInCont = ev.clientX - cr.left;
+    const yInCont = ev.clientY - cr.top;
+
+    if (
+      xInCont < renderedBox.left ||
+      xInCont > renderedBox.left + renderedBox.width ||
+      yInCont < renderedBox.top ||
+      yInCont > renderedBox.top + renderedBox.height
+    ) {
+      return null;
+    }
+
+    // Usa CTM dello SVG per convertire schermo -> spazio SVG (== spazio immagine grazie al viewBox)
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const inv = ctm.inverse();
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(inv);
+
+    // Clamp nei limiti dell'immagine
+    const x = Math.max(0, Math.min(p.x, naturalSize.w));
+    const y = Math.max(0, Math.min(p.y, naturalSize.h));
+    return { x, y };
+  };
+
+  // Distanza al quadrato in coordinate immagine
+  const dist2 = (a: Point, b: Point) => {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    return dx * dx + dy * dy;
+  };
+
+  // Raggio "hit" ~10px schermo convertito in unità immagine
+  const handleRadiusImageUnits = useMemo(() => {
+    if (!naturalSize.w || !renderedBox.width) return 10;
+    const pxToImg = naturalSize.w / renderedBox.width;
+    return 10 * pxToImg;
+  }, [naturalSize.w, renderedBox.width]);
+
+  const pickHandleIndex = (ev: React.PointerEvent | PointerEvent): number | null => {
+    const p = eventToImagePoint(ev);
+    if (!p) return null;
+    const r2 = handleRadiusImageUnits * handleRadiusImageUnits;
+    for (let i = 0; i < points.length; i++) {
+      if (dist2(points[i], p) <= r2) return i;
+    }
+    return null;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Pointer handlers sull'SVG
+  // ---------------------------------------------------------------------------
+  const onSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    // ricalcolo subito per safety in caso di layout shift
+    computeRenderedBox();
+
+    const picked = pickHandleIndex(e);
+    if (picked !== null) {
+      draggingIndexRef.current = picked;
+      (e.currentTarget as unknown as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
+
+    if (points.length < 4) {
+      const p = eventToImagePoint(e);
+      if (!p) return;
+      setPoints((prev) => [...prev, p]);
+      if (error) setError(null);
     }
   };
 
-  const handlePointPointerDown = (e: React.PointerEvent<HTMLDivElement>, index: number) => {
-    e.stopPropagation();
-    draggingPointIndexRef.current = index;
-    document.body.style.cursor = 'grabbing';
+  const onSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (draggingIndexRef.current === null) return;
+    computeRenderedBox(); // se ridimensioni finestra durante il drag
+    const p = eventToImagePoint(e);
+    if (!p) return;
+    setPoints((prev) => {
+      const next = prev.slice();
+      next[draggingIndexRef.current as number] = p;
+      return next;
+    });
   };
 
-  const handleContainerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (draggingPointIndexRef.current === null) return;
-
-    const point = getPointFromEvent(e);
-    if (point) {
-      setPoints(prevPoints => {
-        const newPoints = [...prevPoints];
-        if (draggingPointIndexRef.current !== null) {
-          newPoints[draggingPointIndexRef.current] = point;
-        }
-        return newPoints;
-      });
+  const onSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (draggingIndexRef.current !== null) {
+      try {
+        (e.currentTarget as unknown as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {}
+      draggingIndexRef.current = null;
     }
   };
 
-  const handleContainerPointerUp = () => {
-    if (draggingPointIndexRef.current !== null) {
-      draggingPointIndexRef.current = null;
-      document.body.style.cursor = 'default';
+  // ---------------------------------------------------------------------------
+  // Azioni
+  // ---------------------------------------------------------------------------
+  const handleConfirm = () => {
+    if (points.length !== 4) {
+      setError("Seleziona tutti e 4 gli angoli prima di confermare.");
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 500);
+      return;
     }
+    onConfirm(points); // già in coordinate immagine
   };
 
   const handleReset = () => {
@@ -72,149 +240,113 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({ imageUrl, onConf
     setError(null);
   };
 
-  const handleConfirmClick = () => {
-    if (points.length !== 4) {
-      setError('Per favore, seleziona tutti e 4 gli angoli prima di confermare.');
-      setIsShaking(true);
-      setTimeout(() => setIsShaking(false), 500);
-      return;
-    }
-    console.log('[CORNER_SELECTOR] Punti selezionati:', points);
-    console.log('[CORNER_SELECTOR] Dimensioni immagine naturale:', {
-      width: imageRef.current?.naturalWidth,
-      height: imageRef.current?.naturalHeight
-    });
-    onConfirm(points);
-  };
-
-  const getPointStyle = (point: Point): React.CSSProperties => {
-    if (!imageRef.current?.naturalWidth) return { display: 'none' };
-    const rect = imageRef.current.getBoundingClientRect();
-    const scaleX = rect.width / imageRef.current.naturalWidth;
-    const scaleY = rect.height / imageRef.current.naturalHeight;
-
-    return {
-      left: `${point.x * scaleX}px`,
-      top: `${point.y * scaleY}px`,
-      transform: 'translate(-50%, -50%)',
-    };
-  };
-
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => setError(null), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [error]);
-
-  useEffect(() => {
-    return () => {
-      document.body.style.cursor = 'default';
-    };
-  }, []);
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
+  const polygonPoints = useMemo(() => points.map((p) => `${p.x},${p.y}`).join(" "), [points]);
 
   return (
-    <div
-      className="fixed inset-0 bg-black z-[9999] flex flex-col overflow-hidden"
-      onPointerMove={handleContainerPointerMove}
-      onPointerUp={handleContainerPointerUp}
-      onPointerLeave={handleContainerPointerUp}
-    >
-      {/* Area immagine */}
-      <div className="flex-1 flex items-center justify-center p-4 overflow-hidden min-w-0 min-h-0">
-        <div
-          className="relative w-full h-full min-w-0 min-h-0"
-          onPointerDown={handleContainerPointerDown}
+    <div className="flex flex-col gap-4 h-full">
+      {/* Header */}
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onCancel}
+          className="px-3 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
+          type="button"
         >
-          <img
-            ref={imageRef}
-            src={imageUrl}
-            alt="Seleziona angoli"
-            className={`w-full h-full object-contain select-none ${
-              points.length < 4 ? 'cursor-crosshair' : 'cursor-default'
-            }`}
-            draggable={false}
-          />
-
-          {/* Punti selezionati */}
-          {points.map((p, i) => (
-            <div
-              key={i}
-              onPointerDown={(e) => handlePointPointerDown(e, i)}
-              className="absolute w-6 h-6 bg-green-500 border-3 border-white rounded-full cursor-grab active:cursor-grabbing shadow-lg touch-none"
-              style={getPointStyle(p)}
-            >
-              <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-white text-sm font-bold bg-black bg-opacity-50 px-2 py-1 rounded">
-                {i + 1}
-              </span>
-            </div>
-          ))}
-
-          {points.length === 4 && imageRef.current?.naturalWidth && (
-            <svg className="absolute inset-0 w-full h-full pointer-events-none">
-              <polygon
-                points={points
-                  .map(p => {
-                    if (!imageRef.current) return '';
-                    const rect = imageRef.current.getBoundingClientRect();
-                    const scaleX = rect.width / imageRef.current.naturalWidth;
-                    const scaleY = rect.height / imageRef.current.naturalHeight;
-                    return `${p.x * scaleX} ${p.y * scaleY}`;
-                  })
-                  .join(' ')}
-                className="fill-green-500/20 stroke-green-400 stroke-2"
-              />
-            </svg>
-          )}
-        </div>
-      </div>
-
-      {/* Barra controlli - altezza fissa */}
-      <div className="h-1/4 bg-gray-900 border-t border-gray-700 flex flex-col justify-center p-4">
-        <div className="text-center mb-3">
-          <p className="text-white text-base font-semibold">
-            Seleziona i 4 angoli della pagina ({points.length}/4)
-          </p>
-        </div>
-        {error && (
-          <div
-            className="bg-red-500 text-white text-sm font-bold py-2 px-3 rounded-lg mb-3 text-center"
-            role="alert"
-          >
-            {error}
-          </div>
-        )}
-        <div className="flex gap-3 w-full max-w-2xl mx-auto">
-          <button
-            onClick={onCancel}
-            className="flex-1 bg-gray-600 hover:bg-gray-700 text-white py-3 px-4 rounded-lg text-sm font-medium shadow-lg transition-colors"
-          >
-            Annulla
-          </button>
+          ← Indietro
+        </button>
+        <div className="ml-auto flex items-center gap-2">
           <button
             onClick={handleReset}
-            className="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white py-3 px-4 rounded-lg text-sm font-medium shadow-lg transition-colors"
+            className="px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900"
+            type="button"
           >
             Reset
           </button>
           <button
-            onClick={handleConfirmClick}
-            disabled={points.length !== 4}
-            className={`py-3 px-6 rounded-lg text-base font-semibold shadow-lg transition-colors ${
-              isShaking ? 'shake' : ''
-            } ${
+            onClick={handleConfirm}
+            className={`px-4 py-2 rounded-lg transition ${
               points.length === 4
-                ? 'bg-green-600 hover:bg-green-700 text-white'
-                : 'bg-gray-400 text-gray-200 cursor-not-allowed'
-            }`}
-            style={{ flexGrow: 2 }}
+                ? "bg-green-600 hover:bg-green-700 text-white"
+                : "bg-gray-400 text-gray-200 cursor-not-allowed"
+            } ${isShaking ? "animate-[shake_0.4s_ease-in-out]" : ""}`}
+            type="button"
           >
-            {points.length === 4
-              ? '✓ Conferma Selezione'
-              : `Seleziona ${4 - points.length} angoli`}
+            {points.length === 4 ? "✓ Conferma selezione" : `Seleziona ${4 - points.length} angoli`}
           </button>
         </div>
+      </div>
+
+      {/* Area di lavoro */}
+      <div
+        ref={containerRef}
+        className="relative w-full h-full min-h-[320px] overflow-hidden rounded-xl bg-neutral-100"
+      >
+        {/* L'immagine riempie il container ma col contenuto "contain" */}
+        <img
+          ref={imageRef}
+          src={imageUrl}
+          alt="documento"
+          className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
+          onLoad={onImageLoad}
+          draggable={false}
+        />
+
+        {/* SVG overlay posizionato ESATTAMENTE sopra la bitmap renderizzata (renderedBox) */}
+        <svg
+          ref={svgRef}
+          className="absolute"
+          style={{
+            left: renderedBox.left,
+            top: renderedBox.top,
+            width: renderedBox.width,
+            height: renderedBox.height,
+            pointerEvents: "auto",
+          }}
+          // viewBox = dimensioni naturali -> coordinate SVG == coordinate immagine
+          viewBox={`0 0 ${naturalSize.w || 1} ${naturalSize.h || 1}`}
+          onPointerDown={onSvgPointerDown}
+          onPointerMove={onSvgPointerMove}
+          onPointerUp={onSvgPointerUp}
+        >
+          {/* Poligono */}
+          {points.length >= 2 && (
+            <polygon
+              points={polygonPoints}
+              fill="rgba(16,185,129,0.2)"   // emerald-500/20
+              stroke="rgb(16,185,129)"     // emerald-500
+              strokeWidth={2}
+            />
+          )}
+          {/* Handles */}
+          {points.map((p, idx) => (
+            <circle
+              key={idx}
+              cx={p.x}
+              cy={p.y}
+              r={Math.max(naturalSize.w, naturalSize.h) / 200}
+              fill="white"
+              stroke="rgb(16,185,129)"
+              strokeWidth={2}
+            />
+          ))}
+        </svg>
+
+        {/* Messaggi */}
+        {error && (
+          <div className="absolute left-3 bottom-3 px-3 py-2 rounded-md bg-red-50 text-red-700 text-sm shadow">
+            {error}
+          </div>
+        )}
+      </div>
+
+      <div className="text-sm text-gray-600">
+        Clicca/tocca i 4 angoli del documento. Trascina i pallini per rifinire. Click fuori
+        dall’immagine (margini create da <code>object-contain</code>) vengono ignorati.
       </div>
     </div>
   );
 };
+
+export default CornerSelector;
