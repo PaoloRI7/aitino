@@ -1,8 +1,14 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+
+// Utility function to convert **text** to <strong>text</strong>
+const convertMarkdownBold = (text: string): string => {
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+};
 import { Header } from './components/Header';
 import { PageGallery } from './components/PageGallery';
 import { StudyAids } from './components/StudyAids';
 import { Loader } from './components/Loader';
+import { MiniGame } from './components/MiniGame';
 import { processImageWithCorners } from './services/imageProcessor';
 import { generateStudyAids, startChatSession, continueChatStream, endChatSession } from './services/geminiService';
 import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
@@ -32,14 +38,16 @@ const MAX_FILE_SIZE_MB = 20;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 export default function App() {
-  const { user } = useAuth();
-  const [mainView, setMainView] = useState<MainView>('splash');
+  const { user, signOut, error, loading } = useAuth();
+  const [mainView, setMainView] = useState<MainView>('upload'); // 'splash' disabilitata temporaneamente
   const [previousMainView, setPreviousMainView] = useState<MainView>('upload');
   const [activeTab, setActiveTab] = useState<ActiveTab>('summary');
   
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(false); // For AI generation
-  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false); // For general loading
+  const [isAIProcessing, setIsAIProcessing] = useState<boolean>(false); // For AI image processing
+  const [isProcessingComplete, setIsProcessingComplete] = useState<boolean>(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [countdown, setCountdown] = useState(0);
   
@@ -55,6 +63,7 @@ export default function App() {
   const menuRef = useRef<HTMLDivElement>(null);
   
   const [authView, setAuthView] = useState<'login' | 'register' | null>(null);
+  const [logoutFeedback, setLogoutFeedback] = useState(false);
 
   const [confirmation, setConfirmation] = useState<{
     title: string;
@@ -122,22 +131,22 @@ export default function App() {
   }, [previousMainView]);
 
   useEffect(() => {
-      // If the user successfully logs in while the auth modal is open, close it.
-      if (user && authView) {
+      // Chiudi solo se login riuscito (utente presente e non in caricamento)
+      if (user && authView && !loading) {
           setAuthView(null);
       }
-  }, [user, authView]);
+  }, [user, authView, loading]);
 
 
   const handleFileSelect = useCallback(async (file: File) => {
     if (imageToCrop) imageToCrop.bitmap.close();
     setImageToCrop(null);
     setIsProcessing(true);
-    setError(null);
+    setLocalError(null);
     setRetryAction(null);
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-        setError(`L'immagine è troppo grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Prova con un'immagine più piccola (max ${MAX_FILE_SIZE_MB}MB) per evitare problemi di stabilità.`);
+        setLocalError(`L'immagine è troppo grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Prova con un'immagine più piccola (max ${MAX_FILE_SIZE_MB}MB) per evitare problemi di stabilità.`);
         setIsProcessing(false);
         return;
     }
@@ -147,7 +156,7 @@ export default function App() {
         setImageToCrop(resizedImage);
     } catch (e) {
         const errorMessage = e instanceof Error ? e.message : "Impossibile caricare l'immagine.";
-        setError(errorMessage);
+        setLocalError(errorMessage);
     } finally {
         setIsProcessing(false);
     }
@@ -162,7 +171,7 @@ export default function App() {
     if (!imageToCrop) return;
     
     setIsProcessing(true);
-    setError(null);
+    setLocalError(null);
     const imageToProcess = imageToCrop;
     setImageToCrop(null);
 
@@ -181,7 +190,7 @@ export default function App() {
 
     } catch (e) {
         console.error(e);
-        setError('Impossibile elaborare la pagina. Riprova.');
+        setLocalError('Impossibile elaborare la pagina. Riprova.');
     } finally {
         imageToProcess.bitmap.close();
         setIsProcessing(false);
@@ -195,8 +204,8 @@ export default function App() {
   const handleStartStudy = useCallback(async () => {
     if (processedPages.length === 0) return;
 
-    setIsLoading(true);
-    setError(null);
+    setIsAIProcessing(true);
+    setLocalError(null);
     setRetryAction(null);
     setStudyContent(null);
     setChatHistory([]);
@@ -205,28 +214,43 @@ export default function App() {
 
     try {
       const imagesBase64 = processedPages.map(p => p.base64);
-      const { summary, flashcards, quiz, keyPoints } = await generateStudyAids(imagesBase64);
+      const { fullText, summary, flashcards, quiz, keyPoints } = await generateStudyAids(imagesBase64);
 
-      setStudyContent({ summary, flashcards, quiz, keyPoints });
+      // Convert markdown bold to HTML for summary
+      const summaryHtml = convertMarkdownBold(summary);
+      setStudyContent({ fullText, summary, summaryHtml, flashcards, quiz, keyPoints });
 
       // Create initial chat history with context for the AI
-      const systemPromptText = `You are an AI assistant specialized in Q&A for students. The student has just uploaded images of some book pages. You have already provided a summary, flashcards, and a quiz. The summary of the content is: "${summary}". Now, answer the student's follow-up questions clearly and concisely based on the context of the provided summary. Do not explicitly refer to the summary. Just use the information to formulate your answers. Respond in Italian.`;
+      const systemPromptText = `Sei AiTino, un tutor IA esperto specializzato nell'aiutare gli studenti. 
+
+CONTENUTO DEL MATERIALE:
+"${fullText}"
+
+STILE DI RISPOSTA:
+- Risposte SINTETICHE e DIRETTE (massimo 150-200 parole)
+- Vai dritto al punto senza introduzioni lunghe
+- Usa esempi concreti e analogie semplici
+- Cita parti specifiche del testo quando necessario
+- SEMPRE concludi con UNA SOLA domanda breve per verificare la comprensione (es. "Hai capito la differenza tra X e Y?" o "Vuoi che approfondisca questo concetto?")
+
+IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e focalizzate. Ogni risposta deve essere autosufficiente e completa.`;
       
       startChatSession(systemPromptText);
 
       const displaySystemMessage: ChatMessage = { 
         role: 'system', 
-        text: `Sei un assistente IA specializzato in Domande e Risposte. Basandoti sul materiale fornito, rispondi alle domande dello studente.`
+        text: `Ciao! Sono AiTino, il tuo tutor personale. Ho analizzato il materiale che hai caricato e sono pronto ad aiutarti con qualsiasi domanda o chiarimento. Chiedi pure tutto quello che vuoi sapere! 📚✨`
       };
       setChatHistory([displaySystemMessage]);
       
       navigateTo('studying');
     } catch (e) {
       console.error(e);
-      setError('Impossibile generare il materiale di studio. La connessione con i server magici è fallita.');
+      setLocalError('Impossibile generare il materiale di studio. La connessione con i server magici è fallita.');
       setRetryAction(() => () => handleStartStudy());
     } finally {
-      setIsLoading(false);
+      setIsProcessingComplete(true);
+      // setIsLoading(false) verrà chiamato quando l'utente sceglie di uscire dal gioco
     }
   }, [processedPages, navigateTo]);
 
@@ -274,7 +298,7 @@ export default function App() {
     setActiveTab('summary');
     setIsProcessing(false);
     setIsLoading(false);
-    setError(null);
+    setLocalError(null);
     setRetryAction(null);
     setCountdown(0);
     setProcessedPages([]);
@@ -287,7 +311,7 @@ export default function App() {
     if (!retryAction) return;
     
     const actionToRetry = retryAction;
-    setError(null);
+    setLocalError(null);
     setRetryAction(null);
     setCountdown(0);
     
@@ -327,7 +351,7 @@ export default function App() {
         setProcessedPages(pagesWithPublicUrl);
     } catch (e) {
         console.error('Failed to upload images', e);
-        setError("Impossibile caricare le immagini della sessione. Riprova.");
+        setLocalError("Impossibile caricare le immagini della sessione. Riprova.");
         setIsLoading(false);
         return;
     }
@@ -341,7 +365,7 @@ export default function App() {
               onConfirm: async (title) => {
                   setPrompt(null);
                   if (!title.trim()) {
-                      setIsLoading(false);
+                      setIsProcessingComplete(true);
                       resolve();
                       return;
                   };
@@ -358,7 +382,7 @@ export default function App() {
               },
               onCancel: () => {
                   setPrompt(null);
-                  setIsLoading(false);
+                  setIsProcessingComplete(true);
                   resolve();
               }
           });
@@ -376,10 +400,10 @@ export default function App() {
             await saveSessionToStorage(user, session);
             resolve();
           } catch(e) {
-             setError("Impossibile aggiornare la sessione.");
+             setLocalError("Impossibile aggiornare la sessione.");
              resolve();
           } finally {
-             setIsLoading(false);
+             setIsProcessingComplete(true);
           }
       }
     });
@@ -420,7 +444,7 @@ export default function App() {
                     await saveSessionToStorage(user, session);
                     resetStateAndGoToUpload();
                 } catch (e) {
-                    setError("Impossibile salvare la sessione. Riprova.");
+                    setLocalError("Impossibile salvare la sessione. Riprova.");
                 } finally {
                     setIsLoading(false);
                 }
@@ -480,6 +504,29 @@ export default function App() {
     setIsUserMenuOpen(false);
   }
 
+  const handleLogoutConfirm = () => {
+    setConfirmation({
+      title: 'Conferma Logout',
+      message: 'Sei sicuro di voler uscire dal tuo account?',
+      confirmText: 'Esci',
+      cancelText: 'Annulla',
+      onConfirm: () => {
+        // Chiudi immediatamente la modale
+        setConfirmation(null);
+        // Esegui il logout
+        signOut().then(() => {
+          // Mostra feedback di successo
+          setLogoutFeedback(true);
+          setTimeout(() => setLogoutFeedback(false), 3000);
+        }).catch((error) => {
+          console.error('Errore durante il logout:', error);
+        });
+      },
+      onCancel: () => setConfirmation(null),
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600'
+    });
+  };
+
   const renderMainContent = () => {
     switch(mainView) {
       case 'upload':
@@ -501,15 +548,16 @@ export default function App() {
         <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-2">Che la magia dello studio abbia inizio! ✨</h2>
         <p className="text-slate-600 max-w-2xl mx-auto mb-8">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
       </div>
-      <div className="mb-8"><PageGallery pages={processedPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading} isProcessing={isProcessing} /></div>
+      <div className="mb-8"><PageGallery pages={processedPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
+      
       {processedPages.length > 0 && (
-          <div className="text-center">
-              <button onClick={handleStartStudy} disabled={isLoading || isProcessing} className="px-10 py-4 text-lg bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed">
-                  Studia Ora ({processedPages.length} {processedPages.length === 1 ? 'pagina' : 'pagine'})
-              </button>
-          </div>
+        <div className="text-center">
+          <button onClick={handleStartStudy} disabled={isLoading || isAIProcessing || isProcessing} className="px-10 py-4 text-lg bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed">
+            Studia Ora ({processedPages.length} {processedPages.length === 1 ? 'pagina' : 'pagine'})
+          </button>
+        </div>
       )}
-      <div className="mt-12 text-center text-slate-500 flex items-center justify-center gap-2"><MistralIcon className="w-6 h-6 text-orange-500" /><span>Magia potenziata da Mistral AI</span></div>
+      <div className="mt-12 text-center text-slate-500 flex items-center justify-center gap-2"><MistralIcon className="w-6 h-6 text-orange-500" /><span>Aitino è un progetto di Martina e Paolo Russolillo</span></div>
     </>
   );
 
@@ -573,8 +621,22 @@ export default function App() {
                 <>
                     <Header onNavigateHome={handleStartNewSession} onMenuClick={handleMenuClick} />
                     <main className={`flex-grow relative z-10 ${isChatViewActive ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-                        {isLoading ? (
-                        <Loader />
+                        {isAIProcessing ? (
+                        <MiniGame 
+                          message="L'AI sta elaborando..."
+                          description="Mentre aspetti, divertiti con questo mini-gioco!"
+                          isProcessingComplete={isProcessingComplete}
+                          customCharacterSvg="/media/dino_aitino.svg"
+                          onGameComplete={() => {
+                            setIsAIProcessing(false);
+                            setIsProcessingComplete(false);
+                          }}
+                        />
+                        ) : isLoading ? (
+                        <Loader 
+                          message="Caricamento in corso..."
+                          description="Attendere prego..."
+                        />
                         ) : (
                             <div className="container mx-auto p-4 md:p-8 h-full">
                             <div>
@@ -602,10 +664,10 @@ export default function App() {
                         )}
                     
                         <div className={`bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 transition-all duration-500 flex flex-col ${mainView !== 'upload' ? 'h-full' : ''}`}>
-                        {error && (
+                        {localError && (
                             <div className="text-center text-red-500 bg-red-50 p-4 rounded-lg m-4">
                             <p className="font-semibold">Oh no! Si è verificato un errore</p>
-                            <p>{error}</p>
+                            <p>{localError}</p>
                             {retryAction ? (
                                 <button
                                     onClick={handleRetry}
@@ -626,7 +688,7 @@ export default function App() {
                         )}
                     </main>
 
-                    {!isLoading && (mainView === 'studying' || mainView === 'upload') && (
+                    {!isLoading && !isAIProcessing && (mainView === 'studying' || mainView === 'upload') && (
                         <div className="relative z-20">
                             <BottomNavBar 
                                 activeTab={activeTab}
@@ -651,6 +713,7 @@ export default function App() {
                         }}
                         onAuthClick={handleAuthRequest}
                         onClose={() => setIsUserMenuOpen(false)}
+                        onLogoutConfirm={handleLogoutConfirm}
                     />
                 </div>
             )}
@@ -683,6 +746,16 @@ export default function App() {
           onConfirm={prompt.onConfirm}
           onCancel={prompt.onCancel}
         />
+      )}
+      {logoutFeedback && (
+        <div className="fixed top-4 right-4 z-[110] bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg animate-fade-in-fast">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            <span className="font-medium">Logout effettuato con successo!</span>
+          </div>
+        </div>
       )}
     </div>
   );

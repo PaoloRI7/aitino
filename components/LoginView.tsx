@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from './AuthContext';
 import { LogInIcon } from './IconComponents';
 
@@ -11,10 +11,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister }) => {
     const [password, setPassword] = useState('');
     const { signIn, loading, error, clearError } = useAuth();
 
-    useEffect(() => {
-        // Clear any previous auth errors when the component mounts
-        clearError();
-    }, [clearError]);
+    // Removed useEffect cleanup to prevent error clearing during login attempts
+    // Errors will be cleared only when switching views or closing modal
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -28,9 +26,19 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister }) => {
                 <p className="text-slate-500 mt-2">Accedi per continuare la tua avventura magica.</p>
             </div>
             {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
-                    <strong className="font-bold">Errore!</strong>
-                    <span className="block sm:inline ml-2">{error.message}</span>
+                <div className="bg-red-100 border-2 border-red-400 text-red-800 px-4 py-4 rounded-lg relative mb-6 animate-fade-in-fast shadow-lg" role="alert">
+                    <div className="flex items-start">
+                        <div className="flex-shrink-0">
+                            <svg className="w-6 h-6 text-red-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                            </svg>
+                        </div>
+                        <div className="ml-3 flex-1">
+                            <h3 className="text-lg font-bold text-red-800 mb-1">⚠️ Errore di Accesso</h3>
+                            <p className="text-red-700 font-medium">{error.message}</p>
+                            <p className="text-red-600 text-sm mt-1">Controlla le tue credenziali e riprova.</p>
+                        </div>
+                    </div>
                 </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -64,10 +72,26 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister }) => {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full flex justify-center items-center gap-2 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-to-br from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className={`w-full flex justify-center items-center gap-2 py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white transition-all duration-200 ${
+                            loading 
+                                ? 'bg-gray-400 cursor-not-allowed' 
+                                : 'bg-gradient-to-br from-teal-500 to-cyan-600 hover:from-teal-600 hover:to-cyan-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500'
+                        }`}
                     >
-                        <LogInIcon className="w-5 h-5"/>
-                        {loading ? 'Accesso in corso...' : 'Accedi'}
+                        {loading ? (
+                            <>
+                                <svg className="animate-spin -ml-1 mr-2 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Accesso in corso...
+                            </>
+                        ) : (
+                            <>
+                                <LogInIcon className="w-5 h-5"/>
+                                Accedi
+                            </>
+                        )}
                     </button>
                 </div>
             </form>

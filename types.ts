@@ -20,6 +20,7 @@ export interface ProcessedPage {
 }
 
 export interface StudyContent {
+  fullText: string; // Complete extracted text for chat context
   summary: string; // Plain text for audio player
   summaryHtml?: string; // HTML with highlights for display
   flashcards: Flashcard[];

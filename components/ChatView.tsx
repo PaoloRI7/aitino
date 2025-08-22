@@ -2,6 +2,11 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import { UserIcon, MistralIcon, SendIcon } from './IconComponents';
 
+// Utility function to convert **text** to <strong>text</strong>
+const convertMarkdownBold = (text: string): string => {
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+};
+
 interface ChatViewProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
@@ -37,7 +42,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
               </div>
             )}
             <div className={`max-w-md p-3 rounded-2xl ${msg.role === 'user' ? 'bg-green-500 text-white rounded-br-lg' : 'bg-slate-100 text-slate-700 rounded-bl-lg'}`}>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
+              <p 
+                className="text-sm leading-relaxed whitespace-pre-wrap"
+                dangerouslySetInnerHTML={{ __html: convertMarkdownBold(msg.text) }}
+              />
             </div>
              {msg.role === 'user' && (
               <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center flex-shrink-0">

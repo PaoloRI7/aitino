@@ -1,5 +1,11 @@
-import MistralClient, { type ChatMessage as MistralChatMessage } from '@mistralai/mistralai';
+import MistralClient from '@mistralai/mistralai';
 import type { ChatMessage, StudyContent } from '../types';
+
+// Tipo per i messaggi dell'API Mistral
+interface MistralChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
 
 // Utilizzo della variabile d'ambiente per sicurezza
 const MISTRAL_API_KEY = import.meta.env.VITE_MISTRAL_API_KEY;
@@ -12,22 +18,23 @@ const client = new MistralClient(MISTRAL_API_KEY);
 
 const studyAidsSchemaDescription = `
 {
-    "summary": "A cohesive and detailed summary in Italian of the provided text pages.",
+    "fullText": "The complete extracted text from all images, including titles, subtitles, paragraphs, captions, notes, formulas, and any other textual content in Italian. This will be used for chat context.",
+    "summary": "A very detailed and well-structured summary in Italian (300-500 words minimum) using **bold formatting** for key concepts, section titles, and important terms. Organized with clear sections and cognitive techniques for memorization.",
     "keyPoints": [
-        "A list of 3-5 key points highlighting the most important information in Italian."
+        "A list of 3-5 strategically selected key points using cognitive load optimization in Italian."
     ],
     "flashcards": [
         {
             "term": "The term/concept for the flashcard in Italian.",
-            "definition": "The definition of the term in Italian.",
-            "emoji": "A single emoji relevant to the term."
+            "definition": "The definition optimized for active recall and dual coding in Italian.",
+            "emoji": "A single emoji relevant to the term for visual memory anchoring."
         }
     ],
     "quiz": [
         {
-            "question": "The quiz question in Italian.",
+            "question": "A metacognitive quiz question promoting critical thinking in Italian.",
             "options": [
-                "A list of 3-4 multiple-choice options in Italian."
+                "A list of 3-4 multiple-choice options designed for transfer learning in Italian."
             ],
             "answer": "The correct answer, which must be one of the options."
         }
@@ -38,7 +45,44 @@ const studyAidsSchemaDescription = `
 export const generateStudyAids = async (imagesBase64: string[]): Promise<Omit<StudyContent, 'summaryHtml'>> => {
     const userContent: any[] = [{
         type: 'text',
-        text: `Sei 'AiTino', un assistente allo studio magico e amichevole. Analizza il contenuto di queste pagine di libro e genera materiali di studio. Fornisci: 1. Un riassunto coeso e dettagliato in italiano. 2. Un elenco di 3-5 punti chiave che evidenziano le informazioni più importanti. 3. Un set di 5-7 flashcard con termine, definizione e un'emoji. 4. Un quiz con 3-5 domande a scelta multipla sugli argomenti principali. Fornisci l'output ESCLUSIVAMENTE come oggetto JSON che aderisca a questo schema: ${studyAidsSchemaDescription}`
+        text: `Sei 'AiTino', un assistente allo studio esperto in neuroscienze cognitive e tecniche di memorizzazione avanzate. La tua missione è trasformare il contenuto delle pagine fornite in materiali di studio scientificamente ottimizzati per l'apprendimento e la ritenzione a lungo termine.
+
+PRIMA FASE - ESTRAZIONE COMPLETA:
+Estrai e trascrivi TUTTO il testo presente nelle immagini, inclusi titoli, sottotitoli, paragrafi, didascalie, note, formule, e qualsiasi altro contenuto testuale. Questo testo completo sarà utilizzato per il contesto della chat.
+
+SECONDA FASE - ANALISI E CREAZIONE MATERIALI:
+
+1. **RIASSUNTO DETTAGLIATO E ORGANIZZATO**: Crea un riassunto molto dettagliato e ben strutturato che utilizzi tecniche di psicologia cognitiva:
+   - LUNGHEZZA: Almeno 300-500 parole per coprire tutti gli aspetti importanti
+   - FORMATTAZIONE: Usa **grassetto** (con doppi asterischi) per evidenziare concetti chiave, titoli di sezioni, termini importanti e definizioni
+   - STRUTTURA: Organizza in sezioni logiche con titoli in grassetto (es. **Concetti Fondamentali**, **Processi Chiave**, **Applicazioni Pratiche**)
+   - GERARCHIA: Segui la "Piramide della Conoscenza" (fatti → concetti → principi → applicazioni)
+   - CHUNKING: Raggruppa informazioni correlate in paragrafi tematici ben definiti
+   - COLLEGAMENTI: Crea collegamenti espliciti tra nuovi concetti e conoscenze pregresse
+   - MEMORIZZAZIONE: Integra "Ancore Mnemoniche" (acronimi, rime, associazioni) per i concetti chiave
+   - NARRATIVA: Utilizza la "Tecnica della Storia" per rendere memorabili sequenze e processi
+   - PATTERN: Evidenzia in grassetto pattern ricorrenti e strutture logiche
+
+2. **PUNTI CHIAVE STRATEGICI**: Identifica 3-5 concetti fondamentali utilizzando:
+   - La "Regola del 7±2" per ottimizzare il carico cognitivo
+   - Gerarchizzazione secondo l'importanza e la difficoltà
+   - Formulazione che attiva la "Elaborazione Profonda" (perché, come, quando)
+
+3. **FLASHCARD NEUROSCIENTIFICAMENTE INFORMATE**: Genera 5-7 flashcard che sfruttano:
+   - "Spaced Repetition" con livelli di difficoltà graduali
+   - "Active Recall" con domande che richiedono ricostruzione attiva
+   - "Dual Coding Theory" combinando testo ed emoji per doppia codifica
+   - "Testing Effect" con formulazioni che simulano situazioni d'esame
+
+4. **QUIZ METACOGNITIVO**: Sviluppa 3-5 domande che promuovono:
+   - "Metacognizione" (consapevolezza del proprio apprendimento)
+   - "Transfer" (applicazione in contesti diversi)
+   - "Sintesi Creativa" (combinazione di concetti multipli)
+   - "Pensiero Critico" (valutazione e giudizio)
+
+RICORDA: Il testo completo estratto deve essere preservato per l'uso nel contesto della chat.
+
+Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosamente questo schema: ${studyAidsSchemaDescription}`
     }];
 
     imagesBase64.forEach(base64 => {
@@ -57,13 +101,14 @@ export const generateStudyAids = async (imagesBase64: string[]): Promise<Omit<St
                 role: 'user',
                 content: userContent,
             }],
-            responseFormat: { type: 'json_object' }
+            responseFormat: { type: 'json_object' },
+            maxTokens: 4000
         });
 
         const jsonText = response.choices[0].message.content;
         const content = JSON.parse(jsonText);
         
-        return { summary: content.summary, keyPoints: content.keyPoints, flashcards: content.flashcards, quiz: content.quiz };
+        return { fullText: content.fullText, summary: content.summary, keyPoints: content.keyPoints, flashcards: content.flashcards, quiz: content.quiz };
     } catch(e) {
         console.error("Mistral API error in generateStudyAids:", e);
         throw new Error("Errore durante la comunicazione con l'IA di Mistral. Controlla la tua chiave API e la connessione.");
@@ -91,6 +136,7 @@ export async function continueChatStream(message: string) {
     const stream = client.chatStream({
         model: 'mistral-large-latest',
         messages: messagesForApi,
+        maxTokens: 1000
     });
     
     let completeMessage = "";

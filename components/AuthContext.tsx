@@ -56,10 +56,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             setError(createNotConfiguredError());
             return;
         }
-        setError(null);
         setLoading(true);
         const { error } = await supabase.auth.signInWithPassword(credentials);
-        if (error) setError(error);
+        if (error) {
+            setError(error);
+        } else {
+            setError(null); // Pulisci errori precedenti in caso di successo
+        }
         setLoading(false);
     };
 
@@ -68,10 +71,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             setError(createNotConfiguredError());
             return;
         }
-        setError(null);
         setLoading(true);
         const { error } = await supabase.auth.signUp(credentials);
-        if (error) setError(error);
+        if (error) {
+            setError(error);
+        } else {
+            setError(null); // Pulisci errori precedenti in caso di successo
+        }
         setLoading(false);
     };
 
@@ -81,7 +87,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return;
         }
         setError(null);
-        await supabase.auth.signOut();
+        setLoading(true);
+        try {
+            await supabase.auth.signOut();
+        } catch (error) {
+            console.error('Logout error:', error);
+        } finally {
+            setLoading(false);
+        }
     };
 
     const value = {

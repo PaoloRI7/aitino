@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { LoginView } from './LoginView';
 import { RegisterView } from './RegisterView';
 import { XIcon } from './IconComponents';
+import { useAuth } from './AuthContext';
 
 type AuthMode = 'login' | 'register';
 
@@ -12,6 +13,22 @@ interface AuthViewProps {
 
 export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
     const [mode, setMode] = useState<AuthMode>(initialMode);
+    const { clearError } = useAuth();
+
+    const handleClose = () => {
+        clearError();
+        onClose();
+    };
+
+    const handleSwitchToRegister = () => {
+        clearError();
+        setMode('register');
+    };
+
+    const handleSwitchToLogin = () => {
+        clearError();
+        setMode('login');
+    };
 
     return (
         <div 
@@ -23,16 +40,16 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
                 className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full"
             >
                 <button
-                    onClick={onClose}
+                    onClick={handleClose}
                     className="absolute top-3 right-3 p-2 rounded-full text-slate-500 hover:bg-slate-100 transition"
                     aria-label="Chiudi autenticazione"
                 >
                     <XIcon className="w-5 h-5" />
                 </button>
                 {mode === 'login' ? (
-                    <LoginView onSwitchToRegister={() => setMode('register')} />
+                    <LoginView onSwitchToRegister={handleSwitchToRegister} />
                 ) : (
-                    <RegisterView onSwitchToLogin={() => setMode('login')} />
+                    <RegisterView onSwitchToLogin={handleSwitchToLogin} />
                 )}
             </div>
         </div>
