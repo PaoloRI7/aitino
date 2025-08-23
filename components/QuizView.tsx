@@ -19,6 +19,20 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
 
   const currentQuestion = quiz[currentQuestionIndex];
 
+  // Scroll to top when component mounts
+  useEffect(() => {
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 150);
+  }, []);
+
+  // Scroll to top when question changes
+  useEffect(() => {
+    if (currentQuestionIndex > 0) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [currentQuestionIndex]);
+
   useEffect(() => {
     if (feedback) {
       const timer = setTimeout(() => {
@@ -173,7 +187,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
                   alt="Logo gattino mago di AiTino"
                   className="w-10 h-10 object-contain"
                 />
-                <span className="font-bold text-lg">AiTino</span>
+                <span className="font-bold text-xl tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
             </div>
         </div>
         <div className="flex items-center gap-4 mt-8">
@@ -200,7 +214,18 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
       <Confetti fire={showConfetti} />
       <div className="mb-4">
         <p className="text-sm font-semibold text-teal-600">Domanda {currentQuestionIndex + 1} di {quiz.length}</p>
-        <h4 className="text-xl font-bold text-slate-800 mt-1">{currentQuestion.question}</h4>
+        <div className="mt-4 relative">
+          <div className="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-lg mb-2 relative z-10">
+            <h4 className="text-xl font-bold text-slate-800">{currentQuestion.question}</h4>
+          </div>
+          <div className="flex justify-start ml-4 -mt-2">
+            <img 
+              src="/media/aitino_bacchetta.svg" 
+              alt="AiTino con bacchetta" 
+              className="w-16 h-16 object-contain relative z-0"
+            />
+          </div>
+        </div>
       </div>
       <div className="space-y-3">
         {currentQuestion.options.map((option) => (

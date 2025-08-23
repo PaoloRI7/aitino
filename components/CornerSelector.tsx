@@ -246,27 +246,27 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
   const polygonPoints = useMemo(() => points.map((p) => `${p.x},${p.y}`).join(" "), [points]);
 
   return (
-    <div className="flex flex-col gap-4 h-full">
+    <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-4">
         <button
           onClick={onCancel}
-          className="px-3 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
+          className="px-3 py-2 h-10 rounded-lg bg-gray-200 hover:bg-gray-300 flex items-center justify-center"
           type="button"
         >
           ← Indietro
         </button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:ml-auto items-stretch sm:items-center gap-2">
           <button
             onClick={handleReset}
-            className="px-3 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900"
+            className="px-3 py-2 h-10 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 flex items-center justify-center"
             type="button"
           >
             Reset
           </button>
           <button
             onClick={handleConfirm}
-            className={`px-4 py-2 rounded-lg transition ${
+            className={`px-4 py-2 h-10 rounded-lg transition flex items-center justify-center ${
               points.length === 4
                 ? "bg-green-600 hover:bg-green-700 text-white"
                 : "bg-gray-400 text-gray-200 cursor-not-allowed"
@@ -277,12 +277,18 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
           </button>
         </div>
       </div>
+      
+      {/* Istruzioni */}
+      <div className="text-sm text-gray-600 mb-4 text-center">
+        Clicca/tocca i 4 angoli del documento. Trascina i pallini per rifinire.
+      </div>
 
       {/* Area di lavoro */}
-      <div
-        ref={containerRef}
-        className="relative w-full h-full min-h-[320px] overflow-hidden rounded-xl bg-neutral-100"
-      >
+      <div className="flex-1 flex flex-col justify-end">
+        <div
+          ref={containerRef}
+          className="relative w-full h-full min-h-[320px] overflow-hidden rounded-xl bg-neutral-100"
+        >
         {/* L'immagine riempie il container ma col contenuto "contain" */}
         <img
           ref={imageRef}
@@ -339,11 +345,7 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
             {error}
           </div>
         )}
-      </div>
-
-      <div className="text-sm text-gray-600">
-        Clicca/tocca i 4 angoli del documento. Trascina i pallini per rifinire. Click fuori
-        dall’immagine (margini create da <code>object-contain</code>) vengono ignorati.
+        </div>
       </div>
     </div>
   );

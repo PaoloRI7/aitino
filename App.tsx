@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 
 // Utility function to convert **text** to <strong>text</strong>
-const convertMarkdownBold = (text: string): string => {
+const convertMarkdownBold = (text: string | undefined | null): string => {
+  if (!text) return '';
   return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
 };
 import { Header } from './components/Header';
@@ -119,6 +120,8 @@ export default function App() {
   const navigateTo = useCallback((view: MainView) => {
     setPreviousMainView(mainView);
     setMainView(view);
+    // Scroll to top when changing views
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [mainView]);
 
   const goBack = useCallback(() => {
@@ -557,7 +560,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
           </button>
         </div>
       )}
-      <div className="mt-12 text-center text-slate-500 flex items-center justify-center gap-2"><MistralIcon className="w-6 h-6 text-orange-500" /><span>Aitino è un progetto di Martina e Paolo Russolillo</span></div>
+      <div className="mt-12 text-center text-slate-500"><span>Aitino è un progetto di Martina Russolillo e Paolo Russolillo</span></div>
     </>
   );
 
@@ -579,15 +582,15 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
         className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center p-8"
       >
         <img 
-          src="/media/pentolone.svg" 
+          src="/media/logo_aitino.svg" 
           alt="AiTino gattino mago" 
           className="w-48 h-48 md:w-56 md:w-56 mb-6 drop-shadow-2xl animate-fade-in-down animate-cauldron-bob" 
         />
         <h1 
-          className="text-5xl md:text-6xl font-extrabold text-slate-800 mb-3 animate-fade-in-down" 
-          style={{ animationDelay: '0.2s', textShadow: '2px 2px 4px rgba(0,0,0,0.1)' }}
+          className="text-6xl md:text-7xl font-extrabold text-slate-800 mb-3 animate-fade-in-down tracking-widest" 
+          style={{ animationDelay: '0.2s', textShadow: '2px 2px 4px rgba(0,0,0,0.1)', fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}
         >
-          AiTino
+          AiTINO
         </h1>
         <p 
           className="text-lg md:text-xl text-slate-600 mb-10 animate-fade-in-up" 
@@ -620,10 +623,10 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
             {!imageToCrop && (
                 <>
                     <Header onNavigateHome={handleStartNewSession} onMenuClick={handleMenuClick} />
-                    <main className={`flex-grow relative z-10 ${isChatViewActive ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                    <main className="flex-grow relative z-10 overflow-y-auto">
                         {isAIProcessing ? (
                         <MiniGame 
-                          message="L'AI sta elaborando..."
+                          message="Sto leggendo le pagine"
                           description="Mentre aspetti, divertiti con questo mini-gioco!"
                           isProcessingComplete={isProcessingComplete}
                           customCharacterSvg="/media/dino_aitino.svg"

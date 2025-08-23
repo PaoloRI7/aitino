@@ -13,15 +13,15 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome, onMenuClick }) =
         <div className="flex items-center justify-between h-20">
           <button onClick={onNavigateHome} className="flex items-center gap-2 cursor-pointer">
             <img 
-              src="/media/pentolone.svg"
+              src="/media/logo_aitino.svg"
               alt="Logo gattino mago di AiTino"
               className="h-14 w-14 drop-shadow-lg"
             />
             <span 
-              className="text-2xl font-extrabold tracking-tight"
-              style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.2)' }}
+              className="text-3xl font-extrabold tracking-widest"
+              style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.2)', fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}
             >
-              AiTino
+              AiTINO
             </span>
           </button>
            <button onClick={onMenuClick} className="p-2 rounded-full hover:bg-white/20 transition-colors" aria-label="Menu utente">

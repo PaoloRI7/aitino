@@ -135,6 +135,15 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({ flashcards }) => {
                 </button>
             </div>
             <p className="text-slate-500 text-sm">Clicca o scorri la carta</p>
+            
+            {/* Personaggio AiTino con libro */}
+            <div className="mt-6 flex justify-center">
+                <img 
+                    src="/media/aitino_libro.svg" 
+                    alt="AiTino con libro" 
+                    className="w-24 h-24"
+                />
+            </div>
         </div>
     );
 };

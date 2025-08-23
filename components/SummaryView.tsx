@@ -1,7 +1,12 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { AudioPlayer } from './AudioPlayer';
-import { CheckIcon, HighlightIcon, Trash2Icon } from './IconComponents';
+import { CheckIcon, HighlightIcon, SaveIcon, Trash2Icon } from './IconComponents';
 import type { Point } from '../types';
+
+const convertMarkdownBold = (text: string | undefined | null): string => {
+  if (!text) return '';
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+};
 
 interface SummaryViewProps {
   summary: string;
@@ -86,21 +91,25 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
       const textNodes = getTextNodes(summaryElement);
       const summaryRect = summaryElement.getBoundingClientRect();
 
-      textNodes.forEach(node => {
+      // Trova tutte le parole che intersecano con il percorso di evidenziazione
+      const intersectedWords: { range: Range; wordIndex: number; nodeIndex: number }[] = [];
+      
+      textNodes.forEach((node, nodeIndex) => {
           if (node.parentElement?.closest('mark')) return;
 
-          const words = node.nodeValue?.match(/\b[\w']+\b/g);
+          // Regex più inclusiva per catturare anche parole molto brevi e articoli
+          const words = node.nodeValue?.match(/\b\w+\b|\b[a-zA-ZàáâäèéêëìíîïòóôöùúûüÀÁÂÄÈÉÊËÌÍÎÏÒÓÔÖÙÚÛÜ]+\b/g);
           if (!words) return;
 
           let startIndex = 0;
-          words.forEach(word => {
-              const wordIndex = node.nodeValue!.indexOf(word, startIndex);
-              if (wordIndex === -1) return;
+          words.forEach((word, wordIndex) => {
+              const wordIndexInText = node.nodeValue!.indexOf(word, startIndex);
+              if (wordIndexInText === -1) return;
 
               const range = document.createRange();
-              range.setStart(node, wordIndex);
-              range.setEnd(node, wordIndex + word.length);
-              startIndex = wordIndex + word.length;
+              range.setStart(node, wordIndexInText);
+              range.setEnd(node, wordIndexInText + word.length);
+              startIndex = wordIndexInText + word.length;
 
               const wordRects = range.getClientRects();
 
@@ -112,14 +121,59 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
                   });
 
                   if (pathIntersects) {
-                      if (!rangesToHighlight.some(r => r.toString() === range.toString())) {
-                           rangesToHighlight.push(range);
-                      }
+                      intersectedWords.push({ range, wordIndex, nodeIndex });
                       break;
                   }
               }
           });
       });
+
+      // Se ci sono parole evidenziate consecutive, includi anche gli spazi tra di esse
+      if (intersectedWords.length > 1) {
+          // Ordina le parole per posizione nel documento
+          intersectedWords.sort((a, b) => {
+              if (a.nodeIndex !== b.nodeIndex) return a.nodeIndex - b.nodeIndex;
+              return a.wordIndex - b.wordIndex;
+          });
+
+          // Crea range estesi che includono gli spazi tra parole consecutive
+          for (let i = 0; i < intersectedWords.length - 1; i++) {
+              const currentWord = intersectedWords[i];
+              const nextWord = intersectedWords[i + 1];
+              
+              // Se le parole sono nello stesso nodo e consecutive o vicine
+              if (currentWord.nodeIndex === nextWord.nodeIndex && 
+                  nextWord.wordIndex - currentWord.wordIndex <= 2) {
+                  
+                  const node = textNodes[currentWord.nodeIndex];
+                  const extendedRange = document.createRange();
+                  extendedRange.setStart(currentWord.range.startContainer, currentWord.range.startOffset);
+                  extendedRange.setEnd(nextWord.range.endContainer, nextWord.range.endOffset);
+                  
+                  if (!rangesToHighlight.some(r => r.toString() === extendedRange.toString())) {
+                      rangesToHighlight.push(extendedRange);
+                  }
+              } else {
+                  // Aggiungi le singole parole se non sono consecutive
+                  if (!rangesToHighlight.some(r => r.toString() === currentWord.range.toString())) {
+                      rangesToHighlight.push(currentWord.range);
+                  }
+              }
+          }
+          
+          // Aggiungi l'ultima parola se non è già inclusa in un range esteso
+          const lastWord = intersectedWords[intersectedWords.length - 1];
+          if (!rangesToHighlight.some(r => r.toString() === lastWord.range.toString())) {
+              rangesToHighlight.push(lastWord.range);
+          }
+      } else {
+          // Se c'è solo una parola, aggiungila normalmente
+          intersectedWords.forEach(({ range }) => {
+              if (!rangesToHighlight.some(r => r.toString() === range.toString())) {
+                  rangesToHighlight.push(range);
+              }
+          });
+      }
 
       for (let i = rangesToHighlight.length - 1; i >= 0; i--) {
           const range = rangesToHighlight[i];
@@ -192,7 +246,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
               className={`p-2 rounded-full transition-all duration-300 transform ${highlightMode ? 'bg-yellow-300 text-yellow-800 ring-2 ring-yellow-400 scale-110' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               aria-label={highlightMode ? "Disattiva evidenziazioni" : "Attiva modalità evidenziatore"}
             >
-              <HighlightIcon className="w-5 h-5"/>
+              {highlightMode ? <SaveIcon className="w-5 h-5" /> : <HighlightIcon className="w-5 h-5" />}
             </button>
             <AudioPlayer text={summary} />
           </div>
@@ -249,7 +303,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
                 {keyPoints.map((point, index) => (
                     <li key={index} className="flex items-start">
                         <CheckIcon className="w-5 h-5 text-green-500 mr-3 mt-1 flex-shrink-0" />
-                        <span className="text-slate-600">{point}</span>
+                        <span className="text-slate-600" dangerouslySetInnerHTML={{ __html: convertMarkdownBold(point) }} />
                     </li>
                 ))}
             </ul>

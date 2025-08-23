@@ -40,7 +40,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       return;
     }
     
-    const utterance = new SpeechSynthesisUtterance(text);
+    // Rimuovi gli asterischi dal testo per la sintesi vocale
+    const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '');
+    const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = 'it-IT';
     
     const italianVoice = voices.find(voice => voice.lang === 'it-IT' && voice.localService);

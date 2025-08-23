@@ -8,12 +8,15 @@ export const CreditsView: React.FC<CreditsViewProps> = ({ onClose }) => {
     return (
         <div className="animate-fade-in p-4 text-center flex flex-col items-center justify-center h-full">
             <div className="flex-grow flex flex-col items-center justify-center">
-                <div className="mb-6">
-                    <img
-                        src="https://www.spio.it/wp-content/uploads/2024/05/logo-spio-blu-home.png"
-                        alt="Logo SPIO"
-                        className="w-32 h-32 mx-auto object-contain"
-                    />
+                <div className="mb-6 flex flex-col items-center">
+                    <div className="flex items-center gap-3 mb-4">
+                        <img
+                            src="/media/logo_aitino.svg"
+                            alt="AiTINO Logo"
+                            className="w-16 h-16 object-contain"
+                        />
+                        <span className="text-3xl font-bold text-slate-800 tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
+                    </div>
                 </div>
                 <h2 className="text-3xl font-extrabold text-slate-800 mb-2">Creato con Magia da</h2>
                 <p className="text-xl font-bold text-slate-700">

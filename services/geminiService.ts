@@ -16,6 +16,49 @@ if (!MISTRAL_API_KEY) {
 
 const client = new MistralClient(MISTRAL_API_KEY);
 
+// Funzione helper per retry con logging
+const retryWithLogging = async <T>(
+    operation: () => Promise<T>,
+    operationName: string,
+    maxRetries: number = 3,
+    baseDelay: number = 4000
+): Promise<T> => {
+    let lastError: Error;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            console.log(`[Mistral ${operationName}] Tentativo ${attempt}/${maxRetries}`);
+            const result = await operation();
+            if (attempt > 1) {
+                console.log(`[Mistral ${operationName}] ✅ Successo al tentativo ${attempt}`);
+            }
+            return result;
+        } catch (error) {
+            lastError = error as Error;
+            const isRateLimitError = error instanceof Error && (
+                error.message.includes('too many requests') ||
+                error.message.includes('rate limit') ||
+                error.message.includes('429')
+            );
+            
+            console.error(`[Mistral ${operationName}] ❌ Errore tentativo ${attempt}:`, {
+                message: lastError.message,
+                isRateLimitError,
+                willRetry: attempt < maxRetries
+            });
+            
+            if (attempt < maxRetries) {
+                const delay = baseDelay * Math.pow(1.5, attempt - 1); // Exponential backoff
+                console.log(`[Mistral ${operationName}] ⏳ Attendo ${delay}ms prima del prossimo tentativo...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+    }
+    
+    console.error(`[Mistral ${operationName}] 💥 Tutti i tentativi falliti`);
+    throw new Error(`Il sistema AI è temporaneamente sovraccarico. Riprova tra qualche minuto. (Errore originale: ${lastError!.message})`);
+};
+
 const studyAidsSchemaDescription = `
 {
     "fullText": "The complete extracted text from all images, including titles, subtitles, paragraphs, captions, notes, formulas, and any other textual content in Italian. This will be used for chat context.",
@@ -94,7 +137,7 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         });
     });
 
-    try {
+    return await retryWithLogging(async () => {
         const response = await client.chat({
             model: 'mistral-large-latest',
             messages: [{
@@ -109,10 +152,7 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         const content = JSON.parse(jsonText);
         
         return { fullText: content.fullText, summary: content.summary, keyPoints: content.keyPoints, flashcards: content.flashcards, quiz: content.quiz };
-    } catch(e) {
-        console.error("Mistral API error in generateStudyAids:", e);
-        throw new Error("Errore durante la comunicazione con l'IA di Mistral. Controlla la tua chiave API e la connessione.");
-    }
+    }, 'generateStudyAids');
 };
 
 let chatHistory: ChatMessage[] = [];
@@ -133,29 +173,68 @@ export async function continueChatStream(message: string) {
         content: msg.text
     }));
 
-    const stream = client.chatStream({
-        model: 'mistral-large-latest',
-        messages: messagesForApi,
-        maxTokens: 1000
-    });
-    
     let completeMessage = "";
+    
     // Adattiamo il flusso di output per corrispondere al formato atteso da App.tsx: { text: string }
     async function* responseGenerator() {
-        try {
-            for await (const chunk of stream) {
-                const textChunk = chunk.choices[0].delta.content;
-                if (textChunk) {
-                    completeMessage += textChunk;
-                    yield { text: textChunk }; // Simula il formato del chunk di Gemini
+        let attempt = 1;
+         const maxRetries = 3;
+         const baseDelay = 4000;
+        
+        while (attempt <= maxRetries) {
+            try {
+                console.log(`[Mistral continueChatStream] Tentativo ${attempt}/${maxRetries}`);
+                
+                const stream = client.chatStream({
+                    model: 'mistral-large-latest',
+                    messages: messagesForApi,
+                    maxTokens: 1000
+                });
+                
+                for await (const chunk of stream) {
+                    const textChunk = chunk.choices[0].delta.content;
+                    if (textChunk) {
+                        completeMessage += textChunk;
+                        yield { text: textChunk }; // Simula il formato del chunk di Gemini
+                    }
+                }
+                
+                // A fine stream, aggiungiamo la risposta completa alla cronologia per la chiamata successiva
+                chatHistory.push({ role: 'model', text: completeMessage });
+                
+                if (attempt > 1) {
+                    console.log(`[Mistral continueChatStream] ✅ Successo al tentativo ${attempt}`);
+                }
+                return; // Successo, esci dal loop
+                
+            } catch(e) {
+                const error = e as Error;
+                const isRateLimitError = error.message.includes('too many requests') ||
+                                       error.message.includes('rate limit') ||
+                                       error.message.includes('429');
+                
+                console.error(`[Mistral continueChatStream] ❌ Errore tentativo ${attempt}:`, {
+                    message: error.message,
+                    isRateLimitError,
+                    willRetry: attempt < maxRetries
+                });
+                
+                if (attempt < maxRetries) {
+                    const delay = baseDelay * Math.pow(1.5, attempt - 1);
+                    console.log(`[Mistral continueChatStream] ⏳ Attendo ${delay}ms prima del prossimo tentativo...`);
+                    
+                    // Mostra un messaggio di attesa all'utente
+                    yield { text: `\n\n⏳ Riprovo tra ${Math.round(delay/1000)} secondi...` };
+                    
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    attempt++;
+                } else {
+                    console.error(`[Mistral continueChatStream] 💥 Tutti i tentativi falliti`);
+                    // Invia un chunk di errore da visualizzare nell'interfaccia utente
+                    yield { text: `\n\n**Sistema temporaneamente sovraccarico** 🚫\n\nIl servizio AI è molto affollato in questo momento. Ti consiglio di riprovare tra qualche minuto quando il traffico sarà diminuito.\n\n*Errore tecnico: ${error.message}*` };
+                    return;
                 }
             }
-            // A fine stream, aggiungiamo la risposta completa alla cronologia per la chiamata successiva
-            chatHistory.push({ role: 'model', text: completeMessage });
-        } catch(e) {
-            console.error("Mistral API error in continueChatStream:", e);
-            // Invia un chunk di errore da visualizzare nell'interfaccia utente
-            yield { text: `\n\n**Errore:** Impossibile continuare la chat. ${e instanceof Error ? e.message : 'Unknown error'}` };
         }
     }
 

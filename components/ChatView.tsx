@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import { UserIcon, MistralIcon, SendIcon } from './IconComponents';
+import { AudioPlayer } from './AudioPlayer';
 
 // Utility function to convert **text** to <strong>text</strong>
 const convertMarkdownBold = (text: string): string => {
@@ -32,20 +33,33 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
   };
 
   return (
-    <div className="flex flex-col h-full animate-fade-in" style={{minHeight: '400px'}}>
+    <div className="flex flex-col animate-fade-in" style={{height: 'calc(100vh - 200px)', minHeight: '400px'}}>
+      {/* Titolo della chat */}
+      <div className="mb-4 text-center">
+        <h2 className="text-2xl font-bold text-slate-800">
+          Chiedi ad AiTINO
+        </h2>
+      </div>
       <div className="flex-grow overflow-y-auto pr-4 -mr-4 space-y-6">
         {messages.filter(msg => msg.role !== 'system').map((msg, index) => (
           <div key={index} className={`flex items-start gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'model' && (
               <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
-                  <MistralIcon className="w-5 h-5 text-orange-600"/>
+                  <img src="/media/logo_aitino.svg" alt="AiTino" className="w-5 h-5"/>
               </div>
             )}
-            <div className={`max-w-md p-3 rounded-2xl ${msg.role === 'user' ? 'bg-green-500 text-white rounded-br-lg' : 'bg-slate-100 text-slate-700 rounded-bl-lg'}`}>
-              <p 
-                className="text-sm leading-relaxed whitespace-pre-wrap"
-                dangerouslySetInnerHTML={{ __html: convertMarkdownBold(msg.text) }}
-              />
+            <div className={`max-w-md ${msg.role === 'user' ? 'bg-green-500 text-white rounded-br-lg' : 'bg-slate-100 text-slate-700 rounded-bl-lg'} rounded-2xl`}>
+              <div className="p-3">
+                <p 
+                  className="text-sm leading-relaxed whitespace-pre-wrap"
+                  dangerouslySetInnerHTML={{ __html: convertMarkdownBold(msg.text) }}
+                />
+              </div>
+              {msg.role === 'model' && (
+                <div className="px-3 pb-3">
+                  <AudioPlayer text={msg.text} />
+                </div>
+              )}
             </div>
              {msg.role === 'user' && (
               <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center flex-shrink-0">
@@ -57,7 +71,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
         {isAnswering && messages[messages.length-1]?.role === 'user' && (
              <div className="flex items-start gap-4 justify-start">
                  <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
-                     <MistralIcon className="w-5 h-5 text-orange-600"/>
+                     <img src="/media/logo_aitino.svg" alt="AiTino" className="w-5 h-5"/>
                  </div>
                  <div className="max-w-md p-3 rounded-2xl bg-slate-100 text-slate-700 rounded-bl-lg">
                      <div className="flex items-center space-x-1">
