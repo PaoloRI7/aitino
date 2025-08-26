@@ -41,13 +41,17 @@ Aggiungi le seguenti variabili d'ambiente:
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 VITE_MISTRAL_API_KEY=your_mistral_api_key
+VITE_VOICE_API_USERNAME=your_voice_api_username
+VITE_VOICE_API_PASSWORD=your_voice_api_password
 ```
 
 **IMPORTANTE**: Su EasyPanel, devi configurare queste variabili in due posti:
 1. **Build Args**: Nella sezione "Build Arguments" durante la creazione del servizio
-2. **Environment Variables**: Nella sezione "Environment Variables" (opzionale per il runtime)
+2. **Environment Variables**: Nella sezione "Environment Variables" per il runtime
 
-Le variabili VITE_ sono necessarie durante il build per essere incorporate nell'applicazione.
+Le variabili VITE_ sono necessarie durante il build per essere incorporate nell'applicazione, mentre le credenziali dell'API vocale sono necessarie anche a runtime per il proxy nginx.
+
+**Nota sull'API Vocale**: Le variabili `VITE_VOICE_API_USERNAME` e `VITE_VOICE_API_PASSWORD` sono utilizzate per l'autenticazione Basic Auth verso l'API vocale esterna. Assicurati di configurarle correttamente sia come Build Args che come Environment Variables.
 
 ### Passo 5: Configurazione Rete
 
@@ -129,6 +133,26 @@ Per abilitare il deploy automatico ad ogni push:
 1. Verifica che le variabili d'ambiente siano configurate correttamente
 2. Controlla che l'URL di Supabase sia accessibile dal server
 3. Verifica le policy RLS di Supabase
+
+### Problemi con l'API Vocale (Errore 405)
+
+Se ricevi errori "405 Not Allowed" per l'API vocale:
+
+1. **Verifica le credenziali**: Assicurati che `VITE_VOICE_API_USERNAME` e `VITE_VOICE_API_PASSWORD` siano configurate correttamente
+2. **Controlla il proxy nginx**: Verifica che il proxy `/api/voice` sia configurato correttamente nel container
+3. **Verifica i log**: Controlla i log del container per errori di autenticazione
+4. **Test dell'API**: Testa l'API vocale direttamente per verificare che sia accessibile
+
+```bash
+# Test dell'API vocale
+curl -X POST https://paolo-voice.spg0lb.easypanel.host/speak \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
+  -d '{"text":"test","format":"mp3"}'
+```
+
+5. **Ricostruisci il container**: Se le variabili sono state aggiunte dopo il primo deploy, ricostruisci il container
+6. **Verifica la configurazione nginx**: Assicurati che lo script di avvio generi correttamente l'header Authorization
 
 ## Note Importanti
 
