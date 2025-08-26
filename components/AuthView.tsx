@@ -13,6 +13,7 @@ interface AuthViewProps {
 
 export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
     const [mode, setMode] = useState<AuthMode>(initialMode);
+    const [showEmailConfirmation, setShowEmailConfirmation] = useState(false);
     const { clearError } = useAuth();
 
     const handleClose = () => {
@@ -27,6 +28,13 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
 
     const handleSwitchToLogin = () => {
         clearError();
+        setShowEmailConfirmation(false);
+        setMode('login');
+    };
+
+    const handleRegistrationSuccess = () => {
+        clearError();
+        setShowEmailConfirmation(true);
         setMode('login');
     };
 
@@ -47,9 +55,15 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
                     <XIcon className="w-5 h-5" />
                 </button>
                 {mode === 'login' ? (
-                    <LoginView onSwitchToRegister={handleSwitchToRegister} />
+                    <LoginView 
+                        onSwitchToRegister={handleSwitchToRegister} 
+                        showEmailConfirmationMessage={showEmailConfirmation}
+                    />
                 ) : (
-                    <RegisterView onSwitchToLogin={handleSwitchToLogin} />
+                    <RegisterView 
+                        onSwitchToLogin={handleSwitchToLogin} 
+                        onRegistrationSuccess={handleRegistrationSuccess}
+                    />
                 )}
             </div>
         </div>

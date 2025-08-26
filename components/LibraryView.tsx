@@ -5,6 +5,7 @@ import { Loader } from './Loader';
 import { Trash2Icon, BookOpenIcon, ChevronLeftIcon } from './IconComponents';
 import { useAuth } from './AuthContext';
 import { ConfirmationModal } from './ConfirmationModal';
+import { translateSupabaseError } from '../utils/errorTranslations';
 
 interface LibraryViewProps {
   onLoadSession: (session: StudySession) => void;
@@ -73,7 +74,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       console.error('[UI] Errore nell\'eliminazione della sessione:', error);
       // rollback UI
       setSessions(prev);
-      alert('Impossibile eliminare la sessione: ' + (error as Error).message);
+      alert('Impossibile eliminare la sessione: ' + translateSupabaseError((error as Error).message));
     } finally {
       setDeletingId(null);
     }

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useAuth } from './AuthContext';
 import { UserPlusIcon } from './IconComponents';
+import { translateAuthError } from '../utils/errorTranslations';
 
 interface RegisterViewProps {
     onSwitchToLogin: () => void;
+    onRegistrationSuccess?: () => void;
 }
 
-export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin }) => {
+export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin, onRegistrationSuccess }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const { signUp, loading, error, clearError } = useAuth();
@@ -18,9 +20,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin }) =
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setMessage('');
-        await signUp({ email, password });
-        if (!error) {
+        const result = await signUp({ email, password });
+        if (result) {
             setMessage('Registrazione completata! Controlla la tua email per confermare il tuo account.');
+            // Chiama il callback per passare alla modale di login
+            setTimeout(() => {
+                onRegistrationSuccess?.();
+            }, 2000); // Aspetta 2 secondi per mostrare il messaggio di successo
         }
     };
 
@@ -40,7 +46,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin }) =
                         </div>
                         <div className="ml-3 flex-1">
                             <h3 className="text-lg font-bold text-red-800 mb-1">⚠️ Errore di Registrazione</h3>
-                            <p className="text-red-700 font-medium">{error.message}</p>
+                            <p className="text-red-700 font-medium">{translateAuthError(error)}</p>
                             <p className="text-red-600 text-sm mt-1">Verifica i dati inseriti e riprova.</p>
                         </div>
                     </div>

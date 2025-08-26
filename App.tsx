@@ -26,6 +26,7 @@ import { ConfirmationModal } from './components/ConfirmationModal';
 import { PromptModal } from './components/PromptModal';
 import { useAuth } from './components/AuthContext';
 import { AuthView } from './components/AuthView';
+import { translateSupabaseError } from './utils/errorTranslations';
 
 
 type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits';
@@ -354,7 +355,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
         setProcessedPages(pagesWithPublicUrl);
     } catch (e) {
         console.error('Failed to upload images', e);
-        setLocalError("Impossibile caricare le immagini della sessione. Riprova.");
+        setLocalError("Impossibile caricare le immagini della sessione: " + translateSupabaseError((e as Error).message));
         setIsLoading(false);
         return;
     }
@@ -403,7 +404,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
             await saveSessionToStorage(user, session);
             resolve();
           } catch(e) {
-             setLocalError("Impossibile aggiornare la sessione.");
+             setLocalError("Impossibile aggiornare la sessione: " + translateSupabaseError((e as Error).message));
              resolve();
           } finally {
              setIsProcessingComplete(true);

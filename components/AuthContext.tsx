@@ -8,7 +8,7 @@ interface AuthContextType {
     loading: boolean;
     error: AuthError | null;
     signIn: (credentials: SignUpWithPasswordCredentials) => Promise<void>;
-    signUp: (credentials: SignUpWithPasswordCredentials) => Promise<void>;
+    signUp: (credentials: SignUpWithPasswordCredentials) => Promise<boolean>;
     signOut: () => Promise<void>;
     clearError: () => void;
 }
@@ -66,19 +66,22 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setLoading(false);
     };
 
-    const signUp = async (credentials: SignUpWithPasswordCredentials) => {
+    const signUp = async (credentials: SignUpWithPasswordCredentials): Promise<boolean> => {
         if (!supabase) {
             setError(createNotConfiguredError());
-            return;
+            return false;
         }
         setLoading(true);
         const { error } = await supabase.auth.signUp(credentials);
         if (error) {
             setError(error);
+            setLoading(false);
+            return false;
         } else {
             setError(null); // Pulisci errori precedenti in caso di successo
+            setLoading(false);
+            return true;
         }
-        setLoading(false);
     };
 
     const signOut = async () => {

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Conferma la tua registrazione - Aitino</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin:0; padding:0; background-color:#f9fafb; font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#f9fafb" role="presentation">
+    <tr>
+      <td align="center" style="padding:40px 20px;">
+        <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.05); overflow:hidden;">
+          <tr>
+            <td align="center" style="padding:30px 20px 10px;">
+              <img src="https://app.aitino.it/media/logo_aitino.svg" alt="Aitino" width="180" style="display:block; margin:0 auto 20px;" />
+              <h1 style="margin:0; font-size:24px; font-weight:700; color:#111827;">Conferma la tua registrazione</h1>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:20px 40px;">
+              <p style="font-size:16px; color:#374151; line-height:1.5; margin:0 0 24px;">
+                Ciao {{ .Email }},<br/>
+                grazie per esserti registrato su <strong>Aitino</strong>!<br/>
+                Per completare la tua registrazione, clicca sul pulsante qui sotto.
+              </p>
+              <a href="{{ .ConfirmationURL }}"
+                 style="display:inline-block; padding:16px 40px; font-size:18px; font-weight:700; color:#ffffff; text-decoration:none; border-radius:9999px;
+                        background:linear-gradient(to bottom right, #facc15, #f97316);
+                        box-shadow:0 8px 20px rgba(250, 204, 21, 0.4);
+                        transition:all 0.3s ease;">
+                Conferma Email
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:30px 20px 40px;">
+              <p style="font-size:14px; color:#6b7280; margin:0;">
+                Se non hai creato tu questo account, puoi ignorare questa email.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

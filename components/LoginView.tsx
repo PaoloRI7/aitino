@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useAuth } from './AuthContext';
 import { LogInIcon } from './IconComponents';
+import { translateAuthError } from '../utils/errorTranslations';
 
 interface LoginViewProps {
     onSwitchToRegister: () => void;
+    showEmailConfirmationMessage?: boolean;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister, showEmailConfirmationMessage = false }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const { signIn, loading, error, clearError } = useAuth();
@@ -25,6 +27,21 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister }) => {
                 <h2 className="text-3xl font-extrabold text-slate-800">Bentornato!</h2>
                 <p className="text-slate-500 mt-2">Accedi per continuare la tua avventura magica.</p>
             </div>
+            {showEmailConfirmationMessage && (
+                <div className="bg-blue-100 border-2 border-blue-400 text-blue-800 px-4 py-4 rounded-lg relative mb-6 animate-fade-in-fast shadow-lg" role="alert">
+                    <div className="flex items-start">
+                        <div className="flex-shrink-0">
+                            <svg className="w-6 h-6 text-blue-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                        </div>
+                        <div className="ml-3 flex-1">
+                            <p className="text-blue-700 font-medium">Controlla la tua email per confermare l'indirizzo prima di accedere</p>
+                            <p className="text-blue-600 text-sm mt-1">Potrebbe essere necessario controllare anche la cartella spam.</p>
+                        </div>
+                    </div>
+                </div>
+            )}
             {error && (
                 <div className="bg-red-100 border-2 border-red-400 text-red-800 px-4 py-4 rounded-lg relative mb-6 animate-fade-in-fast shadow-lg" role="alert">
                     <div className="flex items-start">
@@ -35,7 +52,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister }) => {
                         </div>
                         <div className="ml-3 flex-1">
                             <h3 className="text-lg font-bold text-red-800 mb-1">⚠️ Errore di Accesso</h3>
-                            <p className="text-red-700 font-medium">{error.message}</p>
+                            <p className="text-red-700 font-medium">{translateAuthError(error)}</p>
                             <p className="text-red-600 text-sm mt-1">Controlla le tue credenziali e riprova.</p>
                         </div>
                     </div>
