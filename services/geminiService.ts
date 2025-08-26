@@ -1,5 +1,6 @@
 import MistralClient from '@mistralai/mistralai';
 import type { ChatMessage, StudyContent } from '../types';
+import { generateAudioUrl } from './voiceService';
 
 // Tipo per i messaggi dell'API Mistral
 interface MistralChatMessage {
@@ -56,7 +57,16 @@ const retryWithLogging = async <T>(
     }
     
     console.error(`[Mistral ${operationName}] 💥 Tutti i tentativi falliti`);
-    throw new Error(`Il sistema AI è temporaneamente sovraccarico. Riprova tra qualche minuto. (Errore originale: ${lastError!.message})`);
+    
+    // Fornisci messaggi di errore più specifici per problemi comuni
+    const errorMessage = lastError!.message;
+    if (errorMessage.includes('Unterminated string in JSON') || errorMessage.includes('JSON')) {
+        throw new Error('Il servizio AI ha restituito una risposta incompleta. Questo può accadere quando il contenuto è molto complesso. Prova con immagini più semplici o meno testo.');
+    } else if (errorMessage.includes('too many requests') || errorMessage.includes('rate limit') || errorMessage.includes('429')) {
+        throw new Error('Il servizio AI è temporaneamente sovraccarico. Riprova tra qualche minuto.');
+    } else {
+        throw new Error(`Errore del servizio AI: ${errorMessage}. Se il problema persiste, prova a ricaricare la pagina.`);
+    }
 };
 
 const studyAidsSchemaDescription = `
@@ -79,7 +89,8 @@ const studyAidsSchemaDescription = `
             "options": [
                 "A list of 3-4 multiple-choice options designed for transfer learning in Italian."
             ],
-            "answer": "The correct answer, which must be one of the options."
+            "answer": "The correct answer, which must be one of the options.",
+            "explanation": "A concise explanation of 50-80 words explaining why the correct answer is right and why other options are wrong."
         }
     ]
 }
@@ -117,11 +128,22 @@ SECONDA FASE - ANALISI E CREAZIONE MATERIALI:
    - "Dual Coding Theory" combinando testo ed emoji per doppia codifica
    - "Testing Effect" con formulazioni che simulano situazioni d'esame
 
-4. **QUIZ METACOGNITIVO**: Sviluppa 3-5 domande che promuovono:
+4. **QUIZ METACOGNITIVO ADATTIVO**: Sviluppa un numero di domande proporzionale alla lunghezza del testo (minimo 4 domande):
+   - TESTI BREVI (< 500 parole): 4-5 domande
+   - TESTI MEDI (500-1500 parole): 6-7 domande  
+   - TESTI LUNGHI (> 1500 parole): 8-10 domande
+   
+   Ogni domanda deve promuovere:
    - "Metacognizione" (consapevolezza del proprio apprendimento)
    - "Transfer" (applicazione in contesti diversi)
    - "Sintesi Creativa" (combinazione di concetti multipli)
    - "Pensiero Critico" (valutazione e giudizio)
+   
+   IMPORTANTE: Ogni domanda DEVE includere una spiegazione breve e concisa (50-80 parole) che:
+   - Spiega perché la risposta corretta è giusta
+   - Chiarisce perché le altre opzioni sono sbagliate
+   - Fornisce contesto aggiuntivo e collegamenti concettuali
+   - Usa un linguaggio educativo e coinvolgente
 
 RICORDA: Il testo completo estratto deve essere preservato per l'uso nel contesto della chat.
 
@@ -149,9 +171,68 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         });
 
         const jsonText = response.choices[0].message.content;
-        const content = JSON.parse(jsonText);
         
-        return { fullText: content.fullText, summary: content.summary, keyPoints: content.keyPoints, flashcards: content.flashcards, quiz: content.quiz };
+        // Validazione e pulizia del JSON prima del parsing
+        if (!jsonText || typeof jsonText !== 'string') {
+            throw new Error('Risposta vuota o non valida dal servizio AI');
+        }
+        
+        // Rimuovi eventuali caratteri di controllo e spazi extra
+        const cleanedJson = jsonText.trim().replace(/[\u0000-\u001F\u007F-\u009F]/g, '');
+        
+        // Verifica che il JSON sia completo (inizia con { e finisce con })
+        let jsonToparse = cleanedJson;
+        if (!cleanedJson.startsWith('{') || !cleanedJson.endsWith('}')) {
+            console.warn('[Mistral generateStudyAids] JSON incompleto ricevuto, tentativo di riparazione...');
+            
+            // Tentativo di riparazione: trova l'ultimo } valido
+            const lastBraceIndex = cleanedJson.lastIndexOf('}');
+            if (lastBraceIndex > 0 && cleanedJson.startsWith('{')) {
+                jsonToparse = cleanedJson.substring(0, lastBraceIndex + 1);
+                console.log('[Mistral generateStudyAids] JSON riparato, lunghezza:', jsonToparse.length);
+            } else {
+                throw new Error('JSON incompleto ricevuto dal servizio AI');
+            }
+        }
+        
+        let content;
+        try {
+            content = JSON.parse(jsonToparse);
+        } catch (parseError) {
+            console.error('[Mistral generateStudyAids] Errore parsing JSON:', {
+                error: parseError,
+                originalLength: cleanedJson.length,
+                parsedLength: jsonToparse.length,
+                jsonStart: jsonToparse.substring(0, 100),
+                jsonEnd: jsonToparse.substring(-100)
+            });
+            throw new Error(`Errore nel parsing della risposta AI: ${parseError instanceof Error ? parseError.message : 'Formato non valido'}`);
+        }
+        
+        // Validazione della struttura del contenuto
+        const requiredFields = ['fullText', 'summary', 'keyPoints', 'flashcards', 'quiz'];
+        for (const field of requiredFields) {
+            if (!content[field]) {
+                throw new Error(`Campo mancante nella risposta AI: ${field}`);
+            }
+        }
+        
+        // Pre-generazione dell'audio del riassunto in background
+        if (content.summary) {
+            console.log('[generateStudyAids] Avvio pre-generazione audio del riassunto...');
+            generateAudioUrl(content.summary).catch(error => {
+                console.warn('[generateStudyAids] Errore nella pre-generazione audio:', error);
+                // Non blocchiamo il flusso principale se la generazione audio fallisce
+            });
+        }
+        
+        return { 
+            fullText: content.fullText, 
+            summary: content.summary, 
+            keyPoints: content.keyPoints, 
+            flashcards: content.flashcards, 
+            quiz: content.quiz 
+        };
     }, 'generateStudyAids');
 };
 
@@ -201,6 +282,15 @@ export async function continueChatStream(message: string) {
                 
                 // A fine stream, aggiungiamo la risposta completa alla cronologia per la chiamata successiva
                 chatHistory.push({ role: 'model', text: completeMessage });
+                
+                // Pre-generazione dell'audio della risposta in background
+                if (completeMessage.trim()) {
+                    console.log('[continueChatStream] Avvio pre-generazione audio della risposta...');
+                    generateAudioUrl(completeMessage).catch(error => {
+                        console.warn('[continueChatStream] Errore nella pre-generazione audio:', error);
+                        // Non blocchiamo il flusso principale se la generazione audio fallisce
+                    });
+                }
                 
                 if (attempt > 1) {
                     console.log(`[Mistral continueChatStream] ✅ Successo al tentativo ${attempt}`);

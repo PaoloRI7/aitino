@@ -10,6 +10,7 @@ export interface QuizQuestion {
   question: string;
   options: string[];
   answer: string;
+  explanation: string; // Spiegazione dettagliata della risposta corretta
 }
 
 export interface ProcessedPage {

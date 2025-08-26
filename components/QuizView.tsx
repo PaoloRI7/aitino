@@ -8,6 +8,12 @@ interface QuizViewProps {
   quiz: QuizQuestion[];
 }
 
+interface QuestionAttempt {
+  questionIndex: number;
+  attempts: number;
+  correctOnFirstTry: boolean;
+}
+
 export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -15,9 +21,17 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
   const [feedback, setFeedback] = useState<'correct' | 'incorrect' | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
   const [quizComplete, setQuizComplete] = useState(false);
+  const [showExplanation, setShowExplanation] = useState(false);
+  const [questionAttempts, setQuestionAttempts] = useState<QuestionAttempt[]>([]);
+  const [incorrectQuestions, setIncorrectQuestions] = useState<number[]>([]);
+  const [isRetryPhase, setIsRetryPhase] = useState(false);
+  const [currentRetryIndex, setCurrentRetryIndex] = useState(0);
   const resultRef = useRef<HTMLDivElement>(null);
 
-  const currentQuestion = quiz[currentQuestionIndex];
+  const actualQuestionIndex = isRetryPhase ? incorrectQuestions[currentRetryIndex] : currentQuestionIndex;
+  const currentQuestion = quiz[actualQuestionIndex];
+  const totalQuestions = quiz.length;
+  const currentDisplayIndex = isRetryPhase ? `Ripasso ${currentRetryIndex + 1}/${incorrectQuestions.length}` : `${currentQuestionIndex + 1}/${totalQuestions}`;
 
   // Scroll to top when component mounts
   useEffect(() => {
@@ -33,41 +47,107 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
     }
   }, [currentQuestionIndex]);
 
-  useEffect(() => {
-    if (feedback) {
-      const timer = setTimeout(() => {
-        if (currentQuestionIndex < quiz.length - 1) {
-          setCurrentQuestionIndex(prev => prev + 1);
-          setSelectedAnswer(null);
-          setFeedback(null);
-        } else {
-          setQuizComplete(true);
-        }
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [feedback, currentQuestionIndex, quiz.length]);
+  // Rimosso useEffect automatico per permettere la gestione manuale delle spiegazioni
 
-  const handleAnswer = (option: string) => {
+  const handleAnswer = (answer: string) => {
     if (feedback) return;
-
-    setSelectedAnswer(option);
-    if (option === currentQuestion.answer) {
+    
+    setSelectedAnswer(answer);
+    
+    const actualQuestionIndex = isRetryPhase ? incorrectQuestions[currentRetryIndex] : currentQuestionIndex;
+    const isCorrect = answer === quiz[actualQuestionIndex].answer;
+    
+    // Aggiorna i tentativi per questa domanda
+    const existingAttempt = questionAttempts.find(qa => qa.questionIndex === actualQuestionIndex);
+    if (existingAttempt) {
+      existingAttempt.attempts += 1;
+    } else {
+      setQuestionAttempts(prev => [...prev, {
+        questionIndex: actualQuestionIndex,
+        attempts: 1,
+        correctOnFirstTry: isCorrect
+      }]);
+    }
+    
+    if (isCorrect) {
       setFeedback('correct');
-      setScore(prev => prev + 1);
+      if (!isRetryPhase) {
+        setScore(prev => prev + 1);
+      }
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 2000);
     } else {
       setFeedback('incorrect');
+      if (!isRetryPhase) {
+        // Aggiungi alla lista delle domande sbagliate
+        setIncorrectQuestions(prev => [...prev, actualQuestionIndex]);
+      }
     }
+    
+    // Mostra sempre la spiegazione
+    setShowExplanation(true);
+    
+    // Scroll automatico all'inizio dopo aver scelto una risposta
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
   };
 
+  const handleNextAfterExplanation = () => {
+    setShowExplanation(false);
+    setSelectedAnswer(null);
+    setFeedback(null);
+    
+    // Scroll automatico all'inizio dopo aver proseguito dalla spiegazione
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
+    
+    const actualQuestionIndex = isRetryPhase ? incorrectQuestions[currentRetryIndex] : currentQuestionIndex;
+    const isCorrect = selectedAnswer === quiz[actualQuestionIndex].answer;
+    
+    if (isCorrect) {
+      // Se la risposta è corretta, vai alla prossima domanda
+      if (isRetryPhase) {
+        // Rimuovi la domanda dalla lista delle sbagliate
+        setIncorrectQuestions(prev => prev.filter((_, index) => index !== currentRetryIndex));
+        
+        // Se non ci sono più domande sbagliate, termina il quiz
+        if (incorrectQuestions.length === 1) {
+          setQuizComplete(true);
+          return;
+        }
+        
+        // Vai alla prossima domanda sbagliata
+        if (currentRetryIndex >= incorrectQuestions.length - 1) {
+          setCurrentRetryIndex(0);
+        }
+      } else {
+        // Modalità normale - vai alla prossima domanda
+        if (currentQuestionIndex < quiz.length - 1) {
+          setCurrentQuestionIndex(currentQuestionIndex + 1);
+        } else {
+          // Fine del quiz - termina sempre senza riavvio automatico
+          setQuizComplete(true);
+        }
+      }
+    } else {
+      // Se la risposta è sbagliata, rimani sulla stessa domanda per riprovarla subito
+      // Non fare nulla - la domanda rimane la stessa
+    }
+  };
+  
   const handleRestart = () => {
     setCurrentQuestionIndex(0);
     setScore(0);
     setSelectedAnswer(null);
     setFeedback(null);
     setQuizComplete(false);
+    setShowExplanation(false);
+    setQuestionAttempts([]);
+    setIncorrectQuestions([]);
+    setIsRetryPhase(false);
+    setCurrentRetryIndex(0);
   };
   
   if (!quiz || quiz.length === 0) {
@@ -82,67 +162,187 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
     return '😭';
   }
   
+  const createShareImage = (firstAttemptScore: number, totalQuestions: number, percentage: number) => {
+    const emoji = getResultEmoji(percentage);
+    
+    const svgContent = `
+      <svg width="400" height="600" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
+        <!-- Background gradient con colori AiTino -->
+        <defs>
+          <linearGradient id="bgGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:#664EA9;stop-opacity:1" />
+            <stop offset="50%" style="stop-color:#423B6B;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#2B2758;stop-opacity:1" />
+          </linearGradient>
+          <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#FEC703;stop-opacity:1" />
+            <stop offset="100%" style="stop-color:#E9939F;stop-opacity:1" />
+          </linearGradient>
+          <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="rgba(0,0,0,0.3)"/>
+          </filter>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+            <feMerge> 
+              <feMergeNode in="coloredBlur"/>
+              <feMergeNode in="SourceGraphic"/> 
+            </feMerge>
+          </filter>
+        </defs>
+        
+        <!-- Background -->
+        <rect width="400" height="600" fill="url(#bgGradient)"/>
+        
+        <!-- Stelle decorative con colori AiTino -->
+        <g fill="#FEC703" opacity="0.8">
+          <path d="M80 60 L85 70 L95 70 L87 77 L90 87 L80 82 L70 87 L73 77 L65 70 L75 70 Z"/>
+          <path d="M320 80 L323 85 L328 85 L324 88 L326 93 L320 91 L314 93 L316 88 L312 85 L317 85 Z"/>
+          <path d="M60 480 L63 485 L68 485 L64 488 L66 493 L60 491 L54 493 L56 488 L52 485 L57 485 Z"/>
+          <path d="M340 500 L345 510 L355 510 L347 517 L350 527 L340 522 L330 527 L333 517 L325 510 L335 510 Z"/>
+        </g>
+        
+        <!-- Elementi decorativi colorati -->
+        <circle cx="50" cy="120" r="25" fill="#E9939F" opacity="0.6"/>
+        <circle cx="350" cy="180" r="18" fill="#FEC703" opacity="0.7"/>
+        <circle cx="90" cy="520" r="20" fill="#ECEAE8" opacity="0.5"/>
+        
+        <!-- Logo AiTino stilizzato (dal SVG originale) -->
+        <g transform="translate(170, 30) scale(0.25)">
+          <ellipse cx="120" cy="100" rx="80" ry="60" fill="#664EA9"/>
+          <ellipse cx="100" cy="85" rx="10" ry="15" fill="#110F22"/>
+          <ellipse cx="140" cy="85" rx="10" ry="15" fill="#110F22"/>
+          <path d="M85 110 Q120 130 155 110" stroke="#110F22" stroke-width="4" fill="none"/>
+          <!-- Cappello magico -->
+          <polygon points="60,60 180,60 160,30 80,30" fill="#FEC703"/>
+          <circle cx="120" cy="40" r="5" fill="#E9939F"/>
+        </g>
+        
+        <!-- Main content card -->
+        <rect x="30" y="160" width="340" height="320" rx="25" fill="white" filter="url(#shadow)"/>
+        
+        <!-- Decorazione interna -->
+        <rect x="40" y="170" width="320" height="4" rx="2" fill="#FEC703"/>
+        
+        <!-- Header -->
+        <text x="200" y="210" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#664EA9" filter="url(#glow)">Quiz Completato!</text>
+        <text x="200" y="240" text-anchor="middle" font-family="Arial, sans-serif" font-size="36">${emoji}</text>
+        
+        <!-- Score -->
+        <text x="200" y="270" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#423B6B">Il tuo punteggio finale è:</text>
+        <text x="200" y="320" text-anchor="middle" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="url(#scoreGradient)">${firstAttemptScore} / ${totalQuestions}</text>
+        <text x="200" y="350" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="url(#scoreGradient)">(${percentage}%)</text>
+        
+        <!-- Linea separatrice decorativa -->
+        <line x1="60" y1="370" x2="340" y2="370" stroke="#E9939F" stroke-width="2" opacity="0.6"/>
+        
+        <!-- Stats con icone colorate -->
+        <g fill="#2B2758" font-family="Arial, sans-serif" font-size="12">
+          <circle cx="80" cy="395" r="3" fill="#FEC703"/>
+          <text x="95" y="400">${firstAttemptScore} risposte corrette al primo tentativo</text>
+          
+          ${totalQuestions - firstAttemptScore > 0 ? `
+          <circle cx="80" cy="415" r="3" fill="#E9939F"/>
+          <text x="95" y="420">${totalQuestions - firstAttemptScore} domande ripetute fino alla risposta corretta</text>
+          ` : ''}
+          
+          <circle cx="80" cy="435" r="3" fill="#664EA9"/>
+          <text x="95" y="440">Totale domande: ${totalQuestions}</text>
+        </g>
+        
+        <!-- Messaggio motivazionale con sfondo colorato -->
+        <rect x="50" y="450" width="300" height="25" rx="12" fill="#FEC703" opacity="0.9"/>
+        <text x="200" y="467" text-anchor="middle" fill="#2B2758" font-family="Arial, sans-serif" font-size="14" font-weight="bold">
+          ${firstAttemptScore === totalQuestions ? '🎉 Perfetto! Sei un genio!' : 
+            firstAttemptScore >= totalQuestions * 0.8 ? '🌟 Fantastico! Ottimo lavoro!' : 
+            firstAttemptScore >= totalQuestions * 0.6 ? '👍 Bravo! Buon risultato!' : 
+            '💪 Continua così, migliorerai!'}
+        </text>
+        
+        <!-- Brand AiTino -->
+        <g transform="translate(200, 520)">
+          <rect x="-80" y="-15" width="160" height="30" rx="15" fill="rgba(255,255,255,0.2)"/>
+          <text x="0" y="5" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="18" font-weight="bold">
+            🦕 AiTino Quiz
+          </text>
+        </g>
+        
+        <!-- Decorazioni finali -->
+        <path d="M 80 550 Q 200 530 320 550" stroke="#FEC703" stroke-width="3" fill="none" opacity="0.7"/>
+        <circle cx="120" cy="560" r="4" fill="#E9939F" opacity="0.8"/>
+        <circle cx="280" cy="560" r="4" fill="#ECEAE8" opacity="0.8"/>
+      </svg>
+    `;
+    
+    return svgContent;
+  };
+
   const handleShare = async () => {
-    if (!resultRef.current) return;
-
     try {
-        const canvas = await html2canvas(resultRef.current, {
-            useCORS: true,
-            backgroundColor: null,
-            onclone: (clonedDoc: Document) => {
-                const scoreEl = clonedDoc.querySelector<HTMLElement>('[data-testid="quiz-score"]');
-                const percentageEl = clonedDoc.querySelector<HTMLElement>('[data-testid="quiz-percentage"]');
-                
-                const textElements = [scoreEl, percentageEl];
-                
-                textElements.forEach(el => {
-                    if (el) {
-                        el.classList.remove('bg-gradient-to-br', 'from-green-400', 'to-teal-500', 'bg-clip-text', 'text-transparent');
-                        el.classList.add('text-teal-500');
-                    }
-                });
+        const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
+        const percentage = Math.round((firstAttemptScore / quiz.length) * 100);
+        
+        const svgContent = createShareImage(firstAttemptScore, quiz.length, percentage);
+        const svgBlob = new Blob([svgContent], { type: 'image/svg+xml' });
+        
+        // Convert SVG to PNG for better compatibility
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        
+        canvas.width = 400;
+        canvas.height = 600;
+        
+        const svgUrl = URL.createObjectURL(svgBlob);
+        
+        img.onload = async () => {
+            ctx?.drawImage(img, 0, 0);
+            URL.revokeObjectURL(svgUrl);
+            
+            const pngBlob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+            
+            if (!pngBlob) {
+                alert("Impossibile creare l'immagine del risultato.");
+                return;
             }
-        });
-        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+
+            const file = new File([pngBlob], 'risultato-quiz-aitino.png', { type: 'image/png' });
+            
+            let shareText = '';
+            if (percentage >= 90) {
+                shareText = `Maestro Stratega! 🧠 Ho totalizzato un punteggio di ${firstAttemptScore} su ${quiz.length} su AiTino! Chi può battermi? 😎 #AiTino #QuizMaster`;
+            } else if (percentage >= 75) {
+                shareText = `Punteggio stellare! ✨ Ho ottenuto ${firstAttemptScore} su ${quiz.length} su AiTino! La conoscenza è potere! 💪 #AiTino #Studying`;
+            } else {
+                shareText = `Niente male! Ho raggiunto ${firstAttemptScore} su ${quiz.length} su AiTino. Prossima volta punto al massimo! 🚀 #AiTino #KeepLearning`;
+            }
+
+            if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                    title: 'Ho sfidato la conoscenza con AiTino!',
+                    text: shareText,
+                    files: [file],
+                });
+            } else if (navigator.share) {
+                 await navigator.share({
+                    title: 'Ho sfidato la conoscenza con AiTino!',
+                    text: shareText,
+                    url: window.location.href,
+                });
+            } else {
+                // Fallback: download the image
+                const link = document.createElement('a');
+                link.download = 'risultato-quiz-aitino.png';
+                link.href = URL.createObjectURL(pngBlob);
+                link.click();
+                URL.revokeObjectURL(link.href);
+            }
+        };
         
-        if (!blob) {
-            alert("Impossibile creare lo screenshot del risultato.");
-            return;
-        }
-
-        const file = new File([blob], 'risultato-quiz.png', { type: 'image/png' });
+        img.src = svgUrl;
         
-        const percentage = Math.round((score / quiz.length) * 100);
-        let shareText = '';
-
-        if (percentage >= 90) {
-            shareText = `Maestro Stratega! 🧠 Ho totalizzato un punteggio di ${score} su ${quiz.length} su AiTino! Chi può battermi? 😎 #AiTino #QuizMaster`;
-        } else if (percentage >= 75) {
-            shareText = `Punteggio stellare! ✨ Ho ottenuto ${score} su ${quiz.length} su AiTino! La conoscenza è potere! 💪 #AiTino #Studying`;
-        } else {
-            shareText = `Niente male! Ho raggiunto ${score} su ${quiz.length} su AiTino. Prossima volta punto al massimo! 🚀 #AiTino #KeepLearning`;
-        }
-
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-                title: 'Ho sfidato la conoscenza con AiTino!',
-                text: shareText,
-                files: [file],
-            });
-        } else if (navigator.share) {
-             await navigator.share({
-                title: 'Ho sfidato la conoscenza con AiTino!',
-                text: shareText,
-                url: window.location.href,
-            });
-        } else {
-            throw new Error("API di condivisione non disponibile.");
-        }
     } catch (error) {
-        if ((error as DOMException).name !== 'AbortError') {
-            console.error('Errore nella condivisione:', error);
-            alert('Impossibile condividere il risultato. La funzione potrebbe non essere supportata su questo browser.');
-        }
+        console.error('Errore nella condivisione:', error);
+        alert('Impossibile condividere il risultato. La funzione potrebbe non essere supportata su questo browser.');
     }
   };
 
@@ -171,20 +371,29 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
   }
 
   if (quizComplete) {
-    const percentage = Math.round((score / quiz.length) * 100);
+    const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
+    const percentage = Math.round((firstAttemptScore / quiz.length) * 100);
     const emoji = getResultEmoji(percentage);
     return (
       <div className="flex flex-col items-center justify-center h-full">
         <div ref={resultRef} className="text-center animate-fade-in flex flex-col items-center justify-center p-6 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl shadow-lg w-full max-w-md">
             <h3 className="text-3xl font-extrabold text-slate-800 mb-4">Quiz Completato! {emoji}</h3>
             <p className="text-lg text-slate-600 mb-2">Il tuo punteggio finale è:</p>
-            <p data-testid="quiz-score" className="text-6xl font-extrabold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">{score} / {quiz.length}</p>
-            <p data-testid="quiz-percentage" className="text-xl font-bold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-6">({percentage}%)</p>
+            <p data-testid="quiz-score" className="text-6xl font-extrabold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">{firstAttemptScore} / {quiz.length}</p>
+            <p data-testid="quiz-percentage" className="text-xl font-bold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">({percentage}%)</p>
+            <div className="text-sm text-slate-500 mb-6">
+              {firstAttemptScore} risposte corrette al primo tentativo
+              {quiz.length - firstAttemptScore > 0 && (
+                <span className="block mt-1">
+                  {quiz.length - firstAttemptScore} domande ripetute fino alla risposta corretta
+                </span>
+              )}
+            </div>
             
             <div className="flex items-center gap-2 text-slate-500 mt-4 pt-4 border-t border-slate-200 w-full justify-center">
                 <img 
-                  src="https://i.ibb.co/7jZkC9v/wizard-cat-loader.png"
-                  alt="Logo gattino mago di AiTino"
+                  src="/media/logo_aitino.svg"
+                  alt="Logo AiTino"
                   className="w-10 h-10 object-contain"
                 />
                 <span className="font-bold text-xl tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
@@ -209,14 +418,113 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
     );
   }
 
+  // Mostra la schermata di spiegazione invece delle domande
+  if (showExplanation) {
+    return (
+      <div className="relative animate-fade-in p-4 md:p-6">
+        <Confetti fire={showConfetti} />
+        <div className="mb-4">
+          <div className="text-center mb-8">
+            <div className="text-sm text-gray-500 mb-2">
+              {isRetryPhase ? (
+                <span className="text-orange-600 font-medium">
+                  🔄 {currentDisplayIndex} - Ripasso domande sbagliate
+                </span>
+              ) : (
+                `Domanda ${currentDisplayIndex}`
+              )}
+            </div>
+            {!isRetryPhase && (
+              <div className="w-full bg-gray-200 rounded-full h-2">
+                <div 
+                  className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-300"
+                  style={{ width: `${((currentQuestionIndex + 1) / quiz.length) * 100}%` }}
+                ></div>
+              </div>
+            )}
+          </div>
+          
+          {/* Header della spiegazione */}
+          <div className="text-center mb-6">
+            <div className="text-6xl mb-4">
+              {feedback === 'correct' ? '🎉' : '🤔'}
+            </div>
+            <h3 className={`text-2xl font-bold mb-2 ${
+              feedback === 'correct' ? 'text-green-600' : 'text-red-600'
+            }`}>
+              {feedback === 'correct' ? 'Risposta Corretta!' : 'Risposta Sbagliata'}
+            </h3>
+            <p className="text-gray-600">
+              La risposta corretta è: <span className="font-semibold text-green-600">{currentQuestion.answer}</span>
+            </p>
+          </div>
+          
+          {/* Spiegazione */}
+          <div className="mt-4 relative">
+            <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-6 shadow-lg mb-2 relative z-10">
+              <h4 className="font-semibold text-blue-800 mb-3 flex items-center text-lg">
+                <span className="mr-2">💡</span>
+                Spiegazione
+              </h4>
+              <p className="text-blue-700 leading-relaxed text-base">
+                {currentQuestion.explanation}
+              </p>
+            </div>
+            <div className="flex justify-start ml-4 -mt-2">
+              <img 
+                src="/media/aitino_libro.svg" 
+                alt="AiTino con libro" 
+                className="w-16 h-16 object-contain relative z-0"
+              />
+            </div>
+          </div>
+        </div>
+        
+        {/* Pulsante per continuare */}
+        <div className="flex justify-center mt-8">
+          <button
+            onClick={handleNextAfterExplanation}
+            className="px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-purple-700 transition-all duration-200 transform hover:scale-105 shadow-lg text-lg"
+          >
+            {feedback === 'correct' ? (
+              isRetryPhase ? 'Continua' : (
+                currentQuestionIndex === quiz.length - 1 ? 'Termina Quiz' : 'Prossima Domanda'
+              )
+            ) : (
+              'Riprova'
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="relative animate-fade-in p-4 md:p-6">
       <Confetti fire={showConfetti} />
       <div className="mb-4">
-        <p className="text-sm font-semibold text-teal-600">Domanda {currentQuestionIndex + 1} di {quiz.length}</p>
+        <div className="text-center mb-8">
+          <div className="text-sm text-gray-500 mb-2">
+            {isRetryPhase ? (
+              <span className="text-orange-600 font-medium">
+                🔄 {currentDisplayIndex} - Ripasso domande sbagliate
+              </span>
+            ) : (
+              `Domanda ${currentDisplayIndex}`
+            )}
+          </div>
+          {!isRetryPhase && (
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div 
+                className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${((currentQuestionIndex + 1) / quiz.length) * 100}%` }}
+              ></div>
+            </div>
+          )}
+        </div>
         <div className="mt-4 relative">
-          <div className="bg-white border-2 border-slate-200 rounded-2xl p-4 shadow-lg mb-2 relative z-10">
-            <h4 className="text-xl font-bold text-slate-800">{currentQuestion.question}</h4>
+          <div className="bg-white border-2 border-slate-200 rounded-2xl p-3 shadow-lg mb-2 relative z-10">
+            <h4 className="text-lg font-bold text-slate-800">{currentQuestion.question}</h4>
           </div>
           <div className="flex justify-start ml-4 -mt-2">
             <img 
@@ -233,9 +541,9 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
             key={option}
             onClick={() => handleAnswer(option)}
             disabled={!!feedback}
-            className={`w-full text-left p-4 rounded-lg transition-all duration-300 flex justify-between items-center ${getButtonClass(option)}`}
+            className={`w-full text-left p-3 rounded-lg transition-all duration-300 flex justify-between items-center ${getButtonClass(option)}`}
           >
-            <span className="font-medium">{option}</span>
+            <span className="font-medium text-sm">{option}</span>
             {getIconForOption(option)}
           </button>
         ))}
