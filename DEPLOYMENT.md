@@ -111,6 +111,14 @@ Per abilitare il deploy automatico ad ogni push:
 
 ## Risoluzione Problemi
 
+### Errore Build Docker
+
+Se il build Docker fallisce con errori di script:
+
+1. **Verifica file**: Assicurati che `docker-entrypoint.sh` e `nginx.conf.template` esistano nella root del progetto
+2. **Permessi**: I file devono essere leggibili durante il build
+3. **Encoding**: Assicurati che `docker-entrypoint.sh` abbia line endings Unix (LF)
+
 ### Build Fallisce
 
 1. Controlla i log di build in EasyPanel

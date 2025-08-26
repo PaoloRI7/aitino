@@ -45,26 +45,11 @@ ENV VITE_VOICE_API_PASSWORD=""
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 # Copia la configurazione nginx come template
-COPY nginx.conf /etc/nginx/conf.d/default.conf.template
+COPY nginx.conf.template /etc/nginx/conf.d/default.conf.template
 
-# Crea lo script di avvio
-RUN echo '#!/bin/sh' > /docker-entrypoint.sh && \
-    echo 'set -e' >> /docker-entrypoint.sh && \
-    echo '' >> /docker-entrypoint.sh && \
-    echo '# Genera l\'autenticazione Basic Auth' >> /docker-entrypoint.sh && \
-    echo 'if [ -n "$VITE_VOICE_API_USERNAME" ] && [ -n "$VITE_VOICE_API_PASSWORD" ]; then' >> /docker-entrypoint.sh && \
-    echo '  export voice_api_auth=$(echo -n "$VITE_VOICE_API_USERNAME:$VITE_VOICE_API_PASSWORD" | base64)' >> /docker-entrypoint.sh && \
-    echo 'else' >> /docker-entrypoint.sh && \
-    echo '  echo "Warning: Voice API credentials not set"' >> /docker-entrypoint.sh && \
-    echo '  export voice_api_auth=""' >> /docker-entrypoint.sh && \
-    echo 'fi' >> /docker-entrypoint.sh && \
-    echo '' >> /docker-entrypoint.sh && \
-    echo '# Sostituisci le variabili nella configurazione nginx' >> /docker-entrypoint.sh && \
-    echo 'envsubst '\''$voice_api_auth'\'' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf' >> /docker-entrypoint.sh && \
-    echo '' >> /docker-entrypoint.sh && \
-    echo '# Avvia nginx' >> /docker-entrypoint.sh && \
-    echo 'exec nginx -g "daemon off;"' >> /docker-entrypoint.sh && \
-    chmod +x /docker-entrypoint.sh
+# Copia lo script di avvio
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
 # Espone la porta 80
 EXPOSE 80
