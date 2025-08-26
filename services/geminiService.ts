@@ -220,7 +220,13 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         // Pre-generazione dell'audio del riassunto in background
         if (content.summary) {
             console.log('[generateStudyAids] Avvio pre-generazione audio del riassunto...');
-            generateAudioUrl(content.summary).catch(error => {
+            generateAudioUrl(content.summary).then(audioUrl => {
+                if (audioUrl) {
+                    console.log('[generateStudyAids] Audio del riassunto pre-generato con successo');
+                } else {
+                    console.log('[generateStudyAids] API vocale non disponibile, pre-generazione saltata');
+                }
+            }).catch(error => {
                 console.warn('[generateStudyAids] Errore nella pre-generazione audio:', error);
                 // Non blocchiamo il flusso principale se la generazione audio fallisce
             });
@@ -286,7 +292,13 @@ export async function continueChatStream(message: string) {
                 // Pre-generazione dell'audio della risposta in background
                 if (completeMessage.trim()) {
                     console.log('[continueChatStream] Avvio pre-generazione audio della risposta...');
-                    generateAudioUrl(completeMessage).catch(error => {
+                    generateAudioUrl(completeMessage).then(audioUrl => {
+                        if (audioUrl) {
+                            console.log('[continueChatStream] Audio della risposta pre-generato con successo');
+                        } else {
+                            console.log('[continueChatStream] API vocale non disponibile, pre-generazione saltata');
+                        }
+                    }).catch(error => {
                         console.warn('[continueChatStream] Errore nella pre-generazione audio:', error);
                         // Non blocchiamo il flusso principale se la generazione audio fallisce
                     });

@@ -46,6 +46,12 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       // Genera l'audio tramite il nuovo servizio
       const audioUrl = await voiceService.generateAudioUrl(cleanText);
       
+      // Se l'API vocale non è disponibile, mostra un messaggio e termina
+      if (!audioUrl) {
+        console.log('API vocale non disponibile, riproduzione saltata');
+        return;
+      }
+      
       // Crea un nuovo elemento audio
       const audio = new Audio(audioUrl);
       audioRef.current = audio;

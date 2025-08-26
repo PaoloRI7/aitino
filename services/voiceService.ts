@@ -25,9 +25,9 @@ class VoiceService {
   /**
    * Genera audio da testo utilizzando l'API esterna
    * @param text Il testo da convertire in audio
-   * @returns Promise<Blob> L'audio in formato MP3
+   * @returns Promise<Blob | null> L'audio in formato MP3 o null se non disponibile
    */
-  async synthesizeText(text: string): Promise<Blob> {
+  async synthesizeText(text: string): Promise<Blob | null> {
 
     if (!text || text.trim().length === 0) {
       throw new Error('Text cannot be empty');
@@ -49,6 +49,12 @@ class VoiceService {
       });
 
       if (!response.ok) {
+        // Se l'API non è disponibile (405, 404, etc.), restituisci null invece di lanciare errore
+        if (response.status === 405 || response.status === 404 || response.status === 502) {
+          console.warn(`[VoiceService] API vocale non disponibile (${response.status}). Audio disabilitato temporaneamente.`);
+          return null;
+        }
+        
         const errorText = await response.text();
         throw new Error(`Voice API error (${response.status}): ${errorText}`);
       }
@@ -67,6 +73,12 @@ class VoiceService {
 
       return audioBlob;
     } catch (error) {
+      // Se è un errore di rete o di configurazione, restituisci null
+      if (error instanceof TypeError || error.message.includes('Failed to fetch')) {
+        console.warn('[VoiceService] Errore di rete. Audio disabilitato temporaneamente.');
+        return null;
+      }
+      
       console.error('Error synthesizing text to speech:', error);
       throw error;
     }
@@ -75,9 +87,9 @@ class VoiceService {
   /**
    * Genera un URL oggetto per riprodurre l'audio
    * @param text Il testo da convertire in audio
-   * @returns Promise<string> URL dell'audio generato
+   * @returns Promise<string | null> URL dell'audio generato o null se non disponibile
    */
-  async generateAudioUrl(text: string): Promise<string> {
+  async generateAudioUrl(text: string): Promise<string | null> {
     const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
     const cacheKey = this.getCacheKey(cleanText);
     
@@ -89,6 +101,13 @@ class VoiceService {
     
     console.log('[VoiceService] Generazione nuovo audio...');
     const audioBlob = await this.synthesizeText(cleanText);
+    
+    // Se l'API non è disponibile, restituisci null
+    if (!audioBlob) {
+      console.log('[VoiceService] API vocale non disponibile, audio saltato');
+      return null;
+    }
+    
     const audioUrl = URL.createObjectURL(audioBlob);
     
     // Salva in cache
@@ -129,10 +148,16 @@ class VoiceService {
   /**
    * Riproduce direttamente l'audio generato dal testo
    * @param text Il testo da convertire e riprodurre
-   * @returns Promise<HTMLAudioElement> L'elemento audio creato
+   * @returns Promise<HTMLAudioElement | null> L'elemento audio creato o null se non disponibile
    */
-  async playText(text: string): Promise<HTMLAudioElement> {
+  async playText(text: string): Promise<HTMLAudioElement | null> {
     const audioUrl = await this.generateAudioUrl(text);
+    
+    // Se l'API non è disponibile, restituisci null
+    if (!audioUrl) {
+      console.log('[VoiceService] Audio non disponibile per la riproduzione');
+      return null;
+    }
     
     const audio = new Audio(audioUrl);
     
