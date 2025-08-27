@@ -21,8 +21,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
-    if (usingBrowserSynthesis && utteranceRef.current) {
-      speechSynthesis.cancel();
+    if (usingBrowserSynthesis) {
+      voiceService.stopBrowserSynthesis();
       utteranceRef.current = null;
     }
     setIsPlaying(false);
@@ -36,8 +36,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
     // Se sta già riproducendo, ferma la riproduzione
     if (isPlaying) {
       if (usingBrowserSynthesis) {
-        // Ferma il sintetizzatore del browser
-        speechSynthesis.cancel();
+        // Ferma il sintetizzatore del browser usando il voiceService
+        voiceService.stopBrowserSynthesis();
         utteranceRef.current = null;
       } else if (audioRef.current) {
         // Ferma l'audio dell'API esterna
@@ -108,44 +108,25 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
   };
 
   const playWithBrowserSynthesis = async (cleanText: string) => {
-    return new Promise<void>((resolve, reject) => {
-      if (!('speechSynthesis' in window)) {
-        reject(new Error('Speech synthesis not supported'));
-        return;
-      }
-
-      // Ferma eventuali sintesi in corso
-      speechSynthesis.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utterance.lang = 'it-IT';
-      utterance.rate = 0.9;
-      utterance.pitch = 1;
-      utterance.volume = 1;
-
-      utterance.onstart = () => {
-        setIsPlaying(true);
-        setUsingBrowserSynthesis(true);
-      };
-
-      utterance.onend = () => {
-        setIsPlaying(false);
-        setUsingBrowserSynthesis(false);
-        utteranceRef.current = null;
-        resolve();
-      };
-
-      utterance.onerror = (event) => {
-        console.error('Errore sintesi vocale browser:', event.error);
-        setIsPlaying(false);
-        setUsingBrowserSynthesis(false);
-        utteranceRef.current = null;
-        reject(new Error(`Speech synthesis error: ${event.error}`));
-      };
-
-      utteranceRef.current = utterance;
-      speechSynthesis.speak(utterance);
-    });
+    try {
+      setUsingBrowserSynthesis(true);
+      setIsPlaying(true);
+      
+      // Usa il metodo del voiceService per la riproduzione manuale
+      await voiceService.playTextWithBrowser(cleanText);
+      
+      // La riproduzione è terminata
+      setIsPlaying(false);
+      setUsingBrowserSynthesis(false);
+      utteranceRef.current = null;
+      
+    } catch (error) {
+      console.error('Errore nella sintesi vocale del browser:', error);
+      setIsPlaying(false);
+      setUsingBrowserSynthesis(false);
+      utteranceRef.current = null;
+      throw error;
+    }
   };
 
   const playWithExternalAPI = async (audioUrl: string) => {

@@ -16,7 +16,7 @@ function isSpeechSynthesisSupported(): boolean {
 
 /**
  * Converte testo in audio usando la Web Speech API del browser
- * Usa direttamente speechSynthesis senza registrazione per semplicità
+ * Crea solo un blob placeholder senza avviare la riproduzione automatica
  */
 function synthesizeWithBrowser(text: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -25,25 +25,10 @@ function synthesizeWithBrowser(text: string): Promise<Blob> {
       return;
     }
 
-    // Usa direttamente speechSynthesis per riprodurre l'audio
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'it-IT';
-    utterance.rate = 0.9;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-
-    utterance.onend = () => {
-      // Crea un blob placeholder per mantenere la compatibilità con l'interfaccia
-      // In realtà l'audio viene riprodotto direttamente dal browser
-      resolve(new Blob(['browser-speech'], { type: 'text/plain' }));
-    };
-
-    utterance.onerror = (event) => {
-      reject(new Error(`Speech synthesis error: ${event.error}`));
-    };
-
-    // Avvia la sintesi vocale
-    speechSynthesis.speak(utterance);
+    // Crea solo un blob placeholder per mantenere la compatibilità con l'interfaccia
+    // La riproduzione effettiva avverrà quando richiesta esplicitamente
+    console.log('[VoiceService] Creazione placeholder per sintesi browser (senza riproduzione automatica)');
+    resolve(new Blob(['browser-speech'], { type: 'text/plain' }));
   });
 }
 
@@ -271,14 +256,14 @@ class VoiceService {
   }
 
   /**
-   * Riproduce direttamente l'audio generato dal testo con fallback al browser
-   * @param text Il testo da convertire e riprodurre
+   * Prepara l'audio per la riproduzione senza avviarla automaticamente
+   * @param text Il testo da convertire in audio
    * @returns Promise<HTMLAudioElement | null> L'elemento audio creato o null se usa il browser
    */
   async playText(text: string): Promise<HTMLAudioElement | null> {
     const audioUrl = await this.generateAudioUrl(text);
     
-    // Se l'API esterna ha generato l'audio, usalo
+    // Se l'API esterna ha generato l'audio, crea l'elemento audio ma non lo riproduce
     if (audioUrl && !audioUrl.includes('browser-speech')) {
       const audio = new Audio(audioUrl);
       
@@ -290,14 +275,14 @@ class VoiceService {
       audio.addEventListener('ended', cleanup, { once: true });
       audio.addEventListener('error', cleanup, { once: true });
       
-      await audio.play();
+      // NON avviare automaticamente la riproduzione
+      // await audio.play();
       return audio;
     }
     
-    // Se l'API non è disponibile o ha usato il browser, usa direttamente la sintesi del browser
-    console.log('[VoiceService] Utilizzo sintesi vocale diretta del browser');
-    await this.playTextWithBrowser(text);
-    return null; // Restituisce null perché non c'è un HTMLAudioElement
+    // Se l'API non è disponibile, restituisce null senza avviare la sintesi
+    console.log('[VoiceService] API non disponibile, controllo manuale richiesto');
+    return null; // Restituisce null per indicare che serve il controllo manuale
   }
 
   /**
@@ -305,12 +290,21 @@ class VoiceService {
    * @param text Il testo da riprodurre
    * @returns Promise<void>
    */
-  private async playTextWithBrowser(text: string): Promise<void> {
+  async playTextWithBrowser(text: string): Promise<void> {
     try {
       await playTextWithBrowser(text.replace(/\*\*/g, '').replace(/\*/g, '').trim());
     } catch (error) {
       console.error('[VoiceService] Errore nella riproduzione con browser:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Ferma la sintesi vocale del browser se in corso
+   */
+  stopBrowserSynthesis(): void {
+    if (typeof speechSynthesis !== 'undefined') {
+      speechSynthesis.cancel();
     }
   }
 }
