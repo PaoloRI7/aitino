@@ -3,6 +3,8 @@ import html2canvas from 'html2canvas';
 import type { QuizQuestion } from '../types';
 import { Confetti } from './Confetti';
 import { CheckCircle2Icon, XCircleIcon, ShareIcon } from './IconComponents';
+import aitinoBackchettaImg from '/media/aitino_bacchetta.svg';
+import aitinoLibroImg from '/media/aitino_libro.svg';
 
 interface QuizViewProps {
   quiz: QuizQuestion[];
@@ -482,7 +484,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
             </div>
             <div className="flex justify-start ml-4 -mt-2">
               <img 
-                src="/media/aitino_libro.svg" 
+                src={aitinoLibroImg} 
                 alt="AiTino con libro" 
                 className="w-16 h-16 object-contain relative z-20"
               />
@@ -538,7 +540,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
           </div>
           <div className="flex justify-start ml-4 -mt-2">
             <img 
-              src="/media/aitino_bacchetta.svg" 
+              src={aitinoBackchettaImg} 
               alt="AiTino con bacchetta" 
               className="w-16 h-16 object-contain relative z-20"
             />

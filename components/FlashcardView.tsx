@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Flashcard } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, RotateCwIcon } from './IconComponents';
+import aitinoLibroImg from '/media/aitino_libro.svg';
 
 interface FlashcardViewProps {
   flashcards: Flashcard[];
@@ -139,7 +140,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({ flashcards }) => {
             {/* Personaggio AiTino con libro */}
             <div className="mt-6 flex justify-center">
                 <img 
-                    src="/media/aitino_libro.svg" 
+                    src={aitinoLibroImg} 
                     alt="AiTino con libro" 
                     className="w-24 h-24"
                 />
