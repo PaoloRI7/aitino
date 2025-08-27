@@ -71,6 +71,7 @@ class VoiceService {
   private readonly apiPassword: string;
   private audioCache = new Map<string, string>(); // Cache per gli URL audio pre-generati
   private apiUnavailable = false; // Flag per tracciare se l'API esterna è non disponibile
+  private generatingAudio = new Set<string>(); // Set per tracciare gli audio in fase di generazione
 
   constructor() {
     // Usa sempre /api/voice - in sviluppo proxy Vite, in produzione proxy nginx
@@ -230,29 +231,50 @@ class VoiceService {
       return this.audioCache.get(cacheKey)!;
     }
     
-    console.log('[VoiceService] Generazione nuovo audio...');
-    const audioBlob = await this.synthesizeText(cleanText);
-    
-    // Se l'API non è disponibile, restituisci null
-    if (!audioBlob) {
-      console.log('[VoiceService] Nessun audio disponibile');
-      return null;
+    // Se l'audio è già in fase di generazione, aspetta che finisca
+    if (this.generatingAudio.has(cacheKey)) {
+      console.log('[VoiceService] Audio già in fase di generazione, attendo...');
+      // Aspetta che la generazione finisca controllando periodicamente la cache
+      while (this.generatingAudio.has(cacheKey) && !this.audioCache.has(cacheKey)) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      // Se ora è in cache, restituiscilo
+      if (this.audioCache.has(cacheKey)) {
+        return this.audioCache.get(cacheKey)!;
+      }
     }
     
-    // Se è stato usato il fallback del browser, restituisci un URL speciale
-    if (audioBlob.type === 'text/plain') {
-      const audioUrl = 'browser-speech:' + cleanText;
+    // Marca come in fase di generazione
+    this.generatingAudio.add(cacheKey);
+    
+    try {
+      console.log('[VoiceService] Generazione nuovo audio...');
+      const audioBlob = await this.synthesizeText(cleanText);
+      
+      // Se l'API non è disponibile, restituisci null
+      if (!audioBlob) {
+        console.log('[VoiceService] Nessun audio disponibile');
+        return null;
+      }
+      
+      // Se è stato usato il fallback del browser, restituisci un URL speciale
+      if (audioBlob.type === 'text/plain') {
+        const audioUrl = 'browser-speech:' + cleanText;
+        this.audioCache.set(cacheKey, audioUrl);
+        return audioUrl;
+      }
+      
+      // Altrimenti crea un URL oggetto normale per l'audio dell'API esterna
+      const audioUrl = URL.createObjectURL(audioBlob);
+      
+      // Salva in cache
       this.audioCache.set(cacheKey, audioUrl);
+      
       return audioUrl;
+    } finally {
+      // Rimuovi dalla lista di generazione
+      this.generatingAudio.delete(cacheKey);
     }
-    
-    // Altrimenti crea un URL oggetto normale per l'audio dell'API esterna
-    const audioUrl = URL.createObjectURL(audioBlob);
-    
-    // Salva in cache
-    this.audioCache.set(cacheKey, audioUrl);
-    
-    return audioUrl;
   }
 
   /**
@@ -264,6 +286,17 @@ class VoiceService {
     const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
     const cacheKey = this.getCacheKey(cleanText);
     return this.audioCache.has(cacheKey);
+  }
+
+  /**
+   * Controlla se l'audio per il testo è in fase di generazione
+   * @param text Il testo da controllare
+   * @returns boolean True se l'audio è in fase di generazione
+   */
+  isAudioGenerating(text: string): boolean {
+    const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
+    const cacheKey = this.getCacheKey(cleanText);
+    return this.generatingAudio.has(cacheKey);
   }
 
   /**

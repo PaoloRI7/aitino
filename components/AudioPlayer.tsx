@@ -21,6 +21,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
   
   // Controlla se l'audio è già in cache
   const isAudioReady = voiceService.isAudioCached(text);
+  
+  // Controlla se l'audio è in fase di pre-generazione
+  const isPreGenerating = voiceService.isAudioGenerating(text);
 
   const cleanUp = useCallback(() => {
     if (audioRef.current) {
@@ -40,8 +43,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
 
 
   const handlePlayPause = async () => {
-    // Previeni chiamate multiple se è già in corso una generazione audio
-    if (isLoading || isGeneratingAudio) return;
+    // Previeni chiamate multiple se è già in corso una generazione audio o pre-generazione
+    if (isLoading || isGeneratingAudio || isPreGenerating) return;
 
     // Se sta già riproducendo, metti in pausa
     if (isPlaying) {
@@ -249,9 +252,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
     <div className="flex items-center gap-2">
       <button
         onClick={handlePlayPause}
-        disabled={(isLoading || isGeneratingAudio) || !text.trim()}
+        disabled={(isLoading || isGeneratingAudio || isPreGenerating) || !text.trim()}
         className={`p-2 rounded-full transition-colors ${
-          (isLoading || isGeneratingAudio) || !text.trim()
+          (isLoading || isGeneratingAudio || isPreGenerating) || !text.trim()
             ? 'bg-slate-50 text-slate-300 cursor-not-allowed'
             : usingBrowserSynthesis
             ? 'bg-blue-100 text-blue-600 hover:bg-blue-200 hover:text-blue-700'
@@ -260,7 +263,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
             : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-green-600'
         }`}
         aria-label={
-          isGeneratingAudio
+          isPreGenerating
+            ? 'Pre-generazione audio in corso...'
+            : isGeneratingAudio
             ? 'Generazione audio in corso...'
             : isLoading 
             ? 'Caricamento...' 
@@ -273,7 +278,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
             : 'Riproduci'
         }
         title={
-          isGeneratingAudio
+          isPreGenerating
+            ? 'Pre-generazione audio in corso, attendere...'
+            : isGeneratingAudio
             ? 'Generazione audio in corso, attendere...'
             : isPaused
             ? 'Riprendi la riproduzione da dove si era fermata'
@@ -284,7 +291,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
             : 'Genera e riproduci audio'
         }
       >
-        {(isLoading || isGeneratingAudio) ? (
+        {isPreGenerating ? (
+          <div className="w-5 h-5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+        ) : (isLoading || isGeneratingAudio) ? (
           <div className="w-5 h-5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
         ) : isPlaying ? (
           <PauseIcon className="w-5 h-5" />
@@ -292,6 +301,24 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
           <PlayIcon className="w-5 h-5" />
         )}
       </button>
+      <div className="text-xs text-slate-500 mt-1">
+        {isPreGenerating
+          ? 'Pre-generazione in corso...'
+          : isGeneratingAudio
+          ? 'Generazione audio in corso...'
+          : isLoading
+          ? 'Caricamento...'
+          : isPlaying
+          ? usingBrowserSynthesis
+            ? 'In riproduzione (Browser)'
+            : 'In riproduzione'
+          : isPaused
+          ? 'In pausa'
+          : isAudioReady
+          ? 'Audio pronto'
+          : 'Pronto per la riproduzione'
+        }
+      </div>
     </div>
   );
 };

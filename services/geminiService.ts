@@ -123,6 +123,7 @@ SECONDA FASE - ANALISI E CREAZIONE MATERIALI:
    - RITMO E PAUSE NATURALI: Struttura frasi di lunghezza variabile per creare un ritmo piacevole all'ascolto
      * Usa il tag <break time="500ms"/> per inserire pause naturali tra concetti importanti
      * Inserisci pause dopo definizioni complesse, prima di esempi significativi, e tra sezioni tematiche
+     * Dove ci sono i punti fermi nel testo, sostituiscili con due tag consecutivi <break time="500ms"/><break time="500ms"/> per creare pause più lunghe
      * Le pause aiutano la comprensione e la memorizzazione durante l'ascolto
    - COINVOLGIMENTO: Usa domande retoriche e riferimenti diretti al lettore ("noterai che...", "è importante ricordare che...")
    - ESEMPI CONCRETI: Integra esempi pratici e situazioni reali per rendere i concetti tangibili
@@ -229,17 +230,18 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         
         // Pre-generazione dell'audio del riassunto in background
         if (content.summary) {
-            console.log('[generateStudyAids] Avvio pre-generazione audio del riassunto...');
-            generateAudioUrl(content.summary).then(audioUrl => {
+            try {
+                console.log('[generateStudyAids] Inizio pre-generazione audio del riassunto...');
+                const audioUrl = await generateAudioUrl(content.summary);
                 if (audioUrl) {
                     console.log('[generateStudyAids] Audio del riassunto pre-generato con successo');
                 } else {
                     console.log('[generateStudyAids] API vocale non disponibile, pre-generazione saltata');
                 }
-            }).catch(error => {
+            } catch (error) {
                 console.warn('[generateStudyAids] Errore nella pre-generazione audio:', error);
                 // Non blocchiamo il flusso principale se la generazione audio fallisce
-            });
+            }
         }
         
         return { 
