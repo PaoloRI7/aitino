@@ -8,14 +8,20 @@ server {
     # Proxy per l'API vocale
     location /api/voice {
         proxy_pass https://paolo-voice.spg0lb.easypanel.host/speak;
+        proxy_method POST;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Content-Type application/json;
         
         # Aggiungi l'autenticazione Basic Auth usando variabili d'ambiente
         # Nota: Le credenziali devono essere configurate nel container/deployment
         proxy_set_header Authorization "Basic $voice_api_auth";
+        
+        # Passa il body della richiesta
+        proxy_pass_request_body on;
+        proxy_pass_request_headers on;
         
         # Timeout per le richieste API
         proxy_connect_timeout 30s;
