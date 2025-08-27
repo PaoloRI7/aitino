@@ -1,65 +1,58 @@
 server {
-    listen 80;
-    server_name localhost;
-    
-    root /usr/share/nginx/html;
-    index index.html;
-    
-    # Proxy per l'API vocale
-    location /api/voice {
-        proxy_pass https://paolo-voice.spg0lb.easypanel.host/speak;
-        proxy_method POST;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Content-Type application/json;
-        
-        # Aggiungi l'autenticazione Basic Auth usando variabili d'ambiente
-        # Nota: Le credenziali devono essere configurate nel container/deployment
-        proxy_set_header Authorization "Basic $voice_api_auth";
-        
-        # Passa il body della richiesta
-        proxy_pass_request_body on;
-        proxy_pass_request_headers on;
-        
-        # Timeout per le richieste API
-        proxy_connect_timeout 30s;
-        proxy_send_timeout 30s;
-        proxy_read_timeout 30s;
-    }
-    
-    # Gestione del routing per Single Page Application (React Router)
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-    
-    # Cache per i file statici
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
-        expires 1y;
-        add_header Cache-Control "public, immutable";
-        try_files $uri =404;
-    }
-    
-    # Compressione gzip
-    gzip on;
-    gzip_vary on;
-    gzip_min_length 1024;
-    gzip_proxied expired no-cache no-store private auth;
-    gzip_types
-        text/plain
-        text/css
-        text/xml
-        text/javascript
-        application/javascript
-        application/xml+rss
-        application/json;
-    
-    # Security headers
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    
-    # Nasconde la versione di nginx
-    server_tokens off;
+  listen 80;
+  server_name _;
+
+  # Static / SPA
+  root /usr/share/nginx/html;
+  index index.html;
+
+  # --- PROXY API VOCALE (va prima del catch-all!)
+  location = /api/voice {
+    proxy_http_version 1.1;
+
+    # Upstream finale (endpoint reale)
+    # Nota: usiamo direttamente /speak qui, così non servono rewrite.
+    proxy_pass https://paolo-voice.spg0lb.easypanel.host/speak;
+
+    # Metodo e header essenziali
+    proxy_method POST;
+    proxy_set_header Host paolo-voice.spg0lb.easypanel.host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Content-Type JSON in uscita verso upstream (opzionale ma chiaro)
+    proxy_set_header Content-Type application/json;
+
+    # >>> Basic Auth dalla variabile generata nel docker-entrypoint
+    proxy_set_header Authorization "Basic $voice_api_auth";
+
+    # Se l’upstream impiega molto (TTS), allunga i timeout se necessario
+    proxy_connect_timeout 30s;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+  }
+
+  # --- Catch-all per SPA
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  # (Facoltativo) MIME types extra
+  types {
+    text/html                             html htm shtml;
+    text/css                              css;
+    text/xml                              xml;
+    text/javascript                       js;
+    application/javascript                js;
+    application/json                      json;
+    application/xml+rss                   rss;
+  }
+
+  # Security headers (ok tenerli)
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-XSS-Protection "1; mode=block" always;
+
+  server_tokens off;
 }
