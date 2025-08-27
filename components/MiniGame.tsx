@@ -26,9 +26,9 @@ interface GameState {
 }
 
 const GAME_WIDTH = 800;
-const GAME_HEIGHT = 200;
+const GAME_HEIGHT = 400;
 const MOBILE_GAME_WIDTH = 350;
-const MOBILE_GAME_HEIGHT = 180;
+const MOBILE_GAME_HEIGHT = 320;
 const PLAYER_SIZE = 40;
 const OBSTACLE_WIDTH = 30;
 const JUMP_HEIGHT = 100;
@@ -68,6 +68,18 @@ export const MiniGame: React.FC<MiniGameProps> = ({
     isGameStarted: false,
     performanceMode: false
   });
+
+  // Rilevamento automatico modalità performance
+  useEffect(() => {
+    const detectPerformanceMode = () => {
+      const isLowEnd = navigator.hardwareConcurrency <= 4 || 
+                      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                      window.innerWidth <= 768;
+      setGameState(prev => ({ ...prev, performanceMode: isLowEnd }));
+    };
+    
+    detectPerformanceMode();
+  }, []);
   
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [showStudioButton, setShowStudioButton] = useState(false);
@@ -84,9 +96,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
     setGameState(prev => ({ ...prev, isGameStarted: true }));
   }, []);
 
-  const togglePerformanceMode = useCallback(() => {
-    setGameState(prev => ({ ...prev, performanceMode: !prev.performanceMode }));
-  }, []);
+
 
   // Gestione del salto
   const jump = useCallback(() => {
@@ -221,18 +231,23 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           lastObstacleRef.current = now;
         }
 
-        // Genera stelle casuali (ridotta frequenza in modalità performance)
+        // Genera stelle nel cielo (ridotta frequenza in modalità performance)
          const newStars = prev.stars
            .map(star => ({ ...star, x: star.x - newState.gameSpeed }))
            .filter(star => star.x > -50);
  
-         const starProbability = prev.performanceMode ? 0.002 : 0.005;
+         const starProbability = prev.performanceMode ? 0.003 : 0.008;
          if (Math.random() < starProbability) {
            const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
+           const jumpHeight = isMobile ? JUMP_HEIGHT * 0.8 : JUMP_HEIGHT;
+           // Stelle posizionate in una zona raggiungibile con un salto
+           // Da metà altezza del salto fino a poco sopra l'altezza massima del salto
+           const minY = gameHeight - jumpHeight - 60; // Un po' sotto l'altezza massima del salto
+           const maxY = gameHeight - jumpHeight + 40; // Un po' sopra l'altezza massima del salto
            newStars.push({
              id: now + Math.random(),
              x: isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH,
-             y: Math.random() * (gameHeight - 100) + 50
+             y: Math.random() * (maxY - minY) + minY
            });
          }
  
@@ -394,25 +409,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           </span>
         </div>
         
-        {/* Modalità Performance */}
-        <div className="mt-2">
-          <button
-            onClick={togglePerformanceMode}
-            className={`px-3 py-1 rounded text-xs transition-colors ${
-              gameState.performanceMode 
-                ? 'bg-green-500 text-white hover:bg-green-600' 
-                : 'bg-gray-300 text-gray-700 hover:bg-gray-400'
-            }`}
-          >
-            {gameState.performanceMode ? '🚀 Performance ON' : '⚡ Performance OFF'}
-          </button>
-          <div className="text-xs text-gray-500 mt-1">
-            {gameState.performanceMode 
-              ? 'Ottimizzato per dispositivi più lenti' 
-              : 'Modalità normale (tutti gli effetti)'
-            }
-          </div>
-        </div>
+
 
       </div>
 
@@ -431,28 +428,50 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         }}
         onClick={gameState.isGameStarted ? jump : undefined}
       >
-        {/* Schermata di avvio del gioco */}
+        {/* Schermata di avvio del gioco - primo frame */}
         {!gameState.isGameStarted && (
-          <div className="absolute inset-0 bg-gradient-to-b from-sky-100 to-green-100 flex items-center justify-center">
-            <div className="text-center space-y-4">
-              <div className="text-6xl mb-4">🎮</div>
-              <h3 className={`font-bold text-slate-800 ${
-                isMobile ? 'text-lg' : 'text-2xl'
-              }`}>Pronto a Giocare?</h3>
-              <p className={`text-slate-600 ${
-                isMobile ? 'text-sm' : 'text-base'
-              }`}>Salta gli ostacoli e accumula punti!</p>
+          <div className="absolute inset-0 bg-gradient-to-b from-sky-100 to-green-100">
+            {/* Terreno */}
+            <div className="absolute bottom-0 w-full h-8 bg-green-400 border-t-2 border-green-500"></div>
+            
+            {/* Personaggio in posizione iniziale */}
+            <div
+              className="absolute"
+              style={{
+                left: isMobile ? '60px' : '100px',
+                bottom: '8px'
+              }}
+            >
+              <GameCharacter 
+                isJumping={false}
+                customSvg={customCharacterSvg}
+                size={PLAYER_SIZE}
+              />
+            </div>
+            
+            {/* Alcune nuvole statiche */}
+            <div className="absolute top-4 left-10 w-12 h-6 bg-white rounded-full opacity-70"></div>
+            <div className="absolute top-8 right-20 w-16 h-8 bg-white rounded-full opacity-50"></div>
+            <div className="absolute top-6 left-1/2 w-10 h-5 bg-white rounded-full opacity-60"></div>
+            
+            {/* Alcune stelle nel cielo */}
+            <div className="absolute top-12 left-32 text-yellow-400 text-lg">⭐</div>
+            <div className="absolute top-20 right-40 text-yellow-400 text-lg">⭐</div>
+            <div className="absolute top-16 left-2/3 text-yellow-400 text-lg">⭐</div>
+            
+            {/* Pulsante centrale */}
+            <div className="absolute inset-0 flex items-center justify-center">
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   startGame();
                 }}
-                className={`flex items-center gap-2 mx-auto px-6 py-3 bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform hover:scale-105 shadow-lg ${
+                className={`flex items-center gap-2 px-6 py-3 bg-green-500 text-white rounded-full hover:bg-green-600 transition-all transform hover:scale-105 shadow-lg ${
                   isMobile ? 'text-sm px-4 py-2' : 'text-lg px-8 py-4'
                 }`}
               >
                 <PlayIcon className={isMobile ? 'w-4 h-4' : 'w-6 h-6'} />
-                {isMobile ? 'Play' : 'Inizia Gioco'}
+                {isMobile ? 'Gioca' : 'Gioca'}
               </button>
             </div>
           </div>
@@ -475,21 +494,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
             </button>
           </div>
         )}
-        {/* Sfondo con nuvole - ridotte su mobile per performance */}
-        {gameState.isGameStarted && (
-          <div className="absolute inset-0">
-            {!isMobile && (
-              <>
-                <div className="absolute top-4 left-10 w-12 h-6 bg-white rounded-full opacity-70 animate-pulse"></div>
-                <div className="absolute top-8 right-20 w-16 h-8 bg-white rounded-full opacity-50 animate-pulse" style={{ animationDelay: '1s' }}></div>
-                <div className="absolute top-6 left-1/2 w-10 h-5 bg-white rounded-full opacity-60 animate-pulse" style={{ animationDelay: '0.5s' }}></div>
-              </>
-            )}
-            {isMobile && (
-              <div className="absolute top-4 left-1/2 w-8 h-4 bg-white rounded-full opacity-60"></div>
-            )}
-          </div>
-        )}
+        {/* Le nuvole di sfondo sono ora gestite dinamicamente nel gameState.clouds */}
 
         {/* Terreno */}
         {gameState.isGameStarted && (
@@ -618,26 +623,34 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         </div>
       </div>
 
-      {/* Spazi Pubblicitari */}
-      <div className="mt-6 space-y-4">
-        {/* Spazio pubblicitario fisso */}
-        <div className="bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
-          <div className="text-sm text-gray-500 mb-2">Spazio Pubblicitario</div>
-          <div className="bg-gradient-to-r from-blue-500 to-purple-600 text-white p-4 rounded-lg">
-            <div className="text-lg font-bold">La tua pubblicità qui!</div>
-            <div className="text-sm opacity-90">Contattaci per maggiori informazioni</div>
+      {/* Spazi Pubblicitari Integrati */}
+      <div className="mt-4 space-y-3">
+        {/* Banner pubblicitario principale - stile gaming */}
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 p-1">
+          <div className="bg-white rounded-lg p-4 text-center relative">
+            <div className="absolute top-1 right-2 text-xs text-gray-400">Sponsorizzato</div>
+            <div className="flex items-center justify-center space-x-3">
+              <div className="text-2xl">🎮</div>
+              <div>
+                <div className="text-lg font-bold text-gray-800">Scopri i Migliori Giochi!</div>
+                <div className="text-sm text-gray-600">Divertimento garantito per tutti</div>
+              </div>
+              <div className="text-2xl">🏆</div>
+            </div>
           </div>
         </div>
 
-        {/* Spazio per circuito pubblicitario (AdMob/Unity Ads) */}
-        <div className="bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
-          <div className="text-sm text-gray-500 mb-2">Circuito Pubblicitario - AdMob/Unity Ads</div>
-          <div className="bg-yellow-100 border border-yellow-300 p-4 rounded-lg">
-            <div className="text-sm text-gray-700">
-              <div className="font-semibold">Integrazione consigliata:</div>
-              <div className="mt-1">• <strong>AdMob</strong> (Google) - Ideale per app mobile</div>
-              <div>• <strong>Unity Ads</strong> - Perfetto per giochi</div>
-              <div>• <strong>Facebook Audience Network</strong> - Alta monetizzazione</div>
+        {/* Banner secondario - stile educativo */}
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-green-500 via-teal-500 to-blue-500 p-1">
+          <div className="bg-white rounded-lg p-3 text-center relative">
+            <div className="absolute top-1 right-2 text-xs text-gray-400">Pubblicità</div>
+            <div className="flex items-center justify-center space-x-2">
+              <div className="text-xl">📚</div>
+              <div>
+                <div className="text-base font-semibold text-gray-800">Potenzia il Tuo Studio</div>
+                <div className="text-xs text-gray-600">Strumenti avanzati per l'apprendimento</div>
+              </div>
+              <div className="text-xl">⚡</div>
             </div>
           </div>
         </div>

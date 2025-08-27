@@ -27,6 +27,13 @@ import { PromptModal } from './components/PromptModal';
 import { useAuth } from './components/AuthContext';
 import { AuthView } from './components/AuthView';
 import { translateSupabaseError } from './utils/errorTranslations';
+import { 
+  saveCurrentSession, 
+  loadCurrentSession, 
+  clearCurrentSession, 
+  hasCurrentSession, 
+  setupPageRefreshWarning 
+} from './services/sessionPersistence';
 
 
 type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits';
@@ -66,6 +73,8 @@ export default function App() {
   
   const [authView, setAuthView] = useState<'login' | 'register' | null>(null);
   const [logoutFeedback, setLogoutFeedback] = useState(false);
+  const [sessionRecovered, setSessionRecovered] = useState(false);
+  const [showRecoveryMessage, setShowRecoveryMessage] = useState(false);
 
   const [confirmation, setConfirmation] = useState<{
     title: string;
@@ -96,6 +105,52 @@ export default function App() {
       window.removeEventListener('resize', setAppHeight);
     };
   }, []);
+
+  // Recupero automatico della sessione al caricamento
+  useEffect(() => {
+    const savedSession = loadCurrentSession();
+    if (savedSession && !sessionRecovered) {
+      setProcessedPages(savedSession.processedPages);
+      setStudyContent(savedSession.studyContent);
+      setChatHistory(savedSession.chatHistory);
+      setCurrentSessionId(savedSession.currentSessionId);
+      setActiveTab(savedSession.activeTab as ActiveTab);
+      
+      if (savedSession.studyContent) {
+        setMainView('studying');
+      }
+      
+      setSessionRecovered(true);
+      setShowRecoveryMessage(true);
+      
+      // Nascondi il messaggio dopo 5 secondi
+      setTimeout(() => setShowRecoveryMessage(false), 5000);
+    }
+  }, [sessionRecovered]);
+
+  // Salvataggio automatico della sessione quando cambiano i dati
+  useEffect(() => {
+    if (sessionRecovered && (processedPages.length > 0 || studyContent || chatHistory.length > 0)) {
+      saveCurrentSession({
+        processedPages,
+        studyContent,
+        chatHistory,
+        currentSessionId,
+        activeTab
+      });
+    }
+  }, [processedPages, studyContent, chatHistory, currentSessionId, activeTab, sessionRecovered]);
+
+  // Setup avviso per aggiornamento pagina
+  useEffect(() => {
+    const hasUnsavedContent = () => {
+      return processedPages.length > 0 || studyContent !== null || chatHistory.length > 0;
+    };
+    
+    const removeWarning = setupPageRefreshWarning(hasUnsavedContent);
+    
+    return removeWarning;
+  }, [processedPages, studyContent, chatHistory]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -296,6 +351,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
   const resetStateAndGoToUpload = () => {
     if (imageToCrop) imageToCrop.bitmap.close();
     endChatSession();
+    clearCurrentSession(); // Pulisce il localStorage
     setImageToCrop(null);
     setMainView('upload');
     setPreviousMainView('upload');
@@ -309,6 +365,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
     setStudyContent(null);
     setChatHistory([]);
     setCurrentSessionId(null);
+    setSessionRecovered(false); // Reset del flag di recupero
   };
   
   const handleRetry = () => {
@@ -760,6 +817,16 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
             <span className="font-medium">Logout effettuato con successo!</span>
+          </div>
+        </div>
+      )}
+      {showRecoveryMessage && (
+        <div className="fixed top-4 right-4 z-[110] bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg animate-fade-in-fast">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span className="font-medium">Sessione recuperata automaticamente! 🎉</span>
           </div>
         </div>
       )}
