@@ -66,19 +66,47 @@ function playTextWithBrowser(text: string): Promise<void> {
 }
 
 class VoiceService {
-  private readonly apiUrl = '/api/voice'; // Usa il proxy Vite
+  private readonly apiUrl: string;
+  private readonly apiUsername: string;
+  private readonly apiPassword: string;
   private audioCache = new Map<string, string>(); // Cache per gli URL audio pre-generati
   private apiUnavailable = false; // Flag per tracciare se l'API esterna è non disponibile
 
   constructor() {
-    // Le credenziali sono ora gestite dal proxy Vite
+    // In sviluppo usa il proxy Vite, in produzione chiama direttamente l'API
+    const isDevelopment = import.meta.env.DEV;
+    
+    if (isDevelopment) {
+      this.apiUrl = '/api/voice'; // Usa il proxy Vite
+      this.apiUsername = '';
+      this.apiPassword = '';
+    } else {
+      // In produzione chiama direttamente l'API esterna
+      this.apiUrl = 'https://paolo-voice.spg0lb.easypanel.host/speak';
+      // Usa le variabili di ambiente o fallback hardcoded per test
+      this.apiUsername = import.meta.env.VITE_VOICE_API_USERNAME || 'paolo';
+      this.apiPassword = import.meta.env.VITE_VOICE_API_PASSWORD || 'paolo123';
+    }
+    
+    console.log('[VoiceService] Configurazione:', {
+      isDevelopment,
+      apiUrl: this.apiUrl,
+      hasCredentials: !!(this.apiUsername && this.apiPassword)
+    });
   }
 
   /**
    * Verifica se il servizio è configurato correttamente
    */
   isConfigured(): boolean {
-    return true; // Il proxy gestisce la configurazione
+    const isDevelopment = import.meta.env.DEV;
+    
+    if (isDevelopment) {
+      return true; // In sviluppo il proxy gestisce tutto
+    } else {
+      // In produzione servono le credenziali
+      return !!(this.apiUsername && this.apiPassword);
+    }
   }
 
   /**
@@ -118,12 +146,21 @@ class VoiceService {
         timestamp: new Date().toISOString()
       });
 
+      // Prepara gli headers
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      
+      // Aggiungi autenticazione se in produzione
+      if (!import.meta.env.DEV && this.apiUsername && this.apiPassword) {
+        const auth = btoa(`${this.apiUsername}:${this.apiPassword}`);
+        headers['Authorization'] = `Basic ${auth}`;
+        console.log('[VoiceService] Aggiunta autenticazione Basic Auth per produzione');
+      }
+
       const response = await fetch(this.apiUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-          // L'autenticazione è gestita dal proxy
-        },
+        headers,
         body: JSON.stringify(requestBody),
         // Evita popup di autenticazione del browser
         credentials: 'omit'
