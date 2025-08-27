@@ -66,24 +66,32 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         return;
       }
 
-      // Controlla se l'audio è già in cache e di che tipo
-      const cachedAudioUrl = voiceService.isAudioCached(cleanText) 
-        ? await voiceService.generateAudioUrl(cleanText)
-        : null;
-
-      // Se l'audio è in cache e proviene dal browser, usa direttamente speechSynthesis
-      if (cachedAudioUrl && cachedAudioUrl.startsWith('browser-speech:')) {
-        console.log('[AudioPlayer] Utilizzo sintetizzatore del browser (cached)');
-        await playWithBrowserSynthesis(cleanText);
-        return;
+      // Controlla se l'audio è già in cache
+      if (voiceService.isAudioCached(cleanText)) {
+        const cachedAudioUrl = await voiceService.generateAudioUrl(cleanText);
+        
+        // Se l'audio in cache proviene dal browser, usa direttamente speechSynthesis
+        if (cachedAudioUrl && cachedAudioUrl.startsWith('browser-speech:')) {
+          console.log('[AudioPlayer] Utilizzo sintetizzatore del browser (cached)');
+          await playWithBrowserSynthesis(cleanText);
+          return;
+        }
+        
+        // Se l'audio in cache è dall'API esterna, usalo
+        if (cachedAudioUrl) {
+          console.log('[AudioPlayer] Utilizzo audio API esterna (cached)');
+          await playWithExternalAPI(cachedAudioUrl);
+          return;
+        }
       }
 
-      // Altrimenti, prova a generare nuovo audio
+      // Prova a generare nuovo audio solo se l'API è disponibile
       const audioUrl = await voiceService.generateAudioUrl(cleanText);
       
-      // Se l'API vocale non è disponibile, termina
+      // Se l'API vocale non è disponibile, usa il browser
       if (!audioUrl) {
-        console.log('API vocale non disponibile, riproduzione saltata');
+        console.log('[AudioPlayer] API non disponibile durante generazione, uso browser');
+        await playWithBrowserSynthesis(cleanText);
         return;
       }
 
@@ -111,6 +119,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
     try {
       setUsingBrowserSynthesis(true);
       setIsPlaying(true);
+      setIsLoading(false); // Rimuovi il loading quando inizia la riproduzione
       
       // Usa il metodo del voiceService per la riproduzione manuale
       await voiceService.playTextWithBrowser(cleanText);
