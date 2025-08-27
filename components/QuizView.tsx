@@ -5,6 +5,7 @@ import { Confetti } from './Confetti';
 import { CheckCircle2Icon, XCircleIcon, ShareIcon } from './IconComponents';
 import aitinoBackchettaImg from '/media/aitino_bacchetta.svg';
 import aitinoLibroImg from '/media/aitino_libro.svg';
+import { analytics } from '../services/analytics';
 
 interface QuizViewProps {
   quiz: QuizQuestion[];
@@ -35,11 +36,14 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
   const totalQuestions = quiz.length;
   const currentDisplayIndex = isRetryPhase ? `Ripasso ${currentRetryIndex + 1}/${incorrectQuestions.length}` : `${currentQuestionIndex + 1}/${totalQuestions}`;
 
-  // Scroll to top when component mounts
+  // Scroll to top when component mounts and track quiz start
   useEffect(() => {
     setTimeout(() => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }, 150);
+    
+    // Track quiz start
+    analytics.trackQuizStart(quiz.length);
   }, []);
 
   // Scroll to top when question changes
@@ -78,12 +82,18 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
       }
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 2000);
+      
+      // Track correct answer
+      analytics.trackQuizAnswer(actualQuestionIndex + 1, answer, true, existingAttempt ? existingAttempt.attempts + 1 : 1);
     } else {
       setFeedback('incorrect');
       if (!isRetryPhase) {
         // Aggiungi alla lista delle domande sbagliate
         setIncorrectQuestions(prev => [...prev, actualQuestionIndex]);
       }
+      
+      // Track incorrect answer
+      analytics.trackQuizAnswer(actualQuestionIndex + 1, answer, false, existingAttempt ? existingAttempt.attempts + 1 : 1);
     }
     
     // Mostra sempre la spiegazione
@@ -117,6 +127,9 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
         // Se non ci sono più domande sbagliate, termina il quiz
         if (incorrectQuestions.length === 1) {
           setQuizComplete(true);
+          // Track quiz completion
+          const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
+          analytics.trackQuizComplete(firstAttemptScore, quiz.length);
           return;
         }
         
@@ -131,6 +144,9 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
         } else {
           // Fine del quiz - termina sempre senza riavvio automatico
           setQuizComplete(true);
+          // Track quiz completion
+          const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
+          analytics.trackQuizComplete(firstAttemptScore, quiz.length);
         }
       }
     } else {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { GameCharacter } from './GameCharacter';
 import { PlayIcon } from './IconComponents';
 

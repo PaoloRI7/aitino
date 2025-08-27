@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { Flashcard } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, RotateCwIcon } from './IconComponents';
 import aitinoLibroImg from '/media/aitino_libro.svg';
+import { analytics } from '../services/analytics';
 
 interface FlashcardViewProps {
   flashcards: Flashcard[];
@@ -21,23 +22,56 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({ flashcards }) => {
     const [flippedIndices, setFlippedIndices] = useState<Set<number>>(new Set());
     const [touchStartX, setTouchStartX] = useState<number | null>(null);
     const [swipeDelta, setSwipeDelta] = useState<number>(0);
+    
+    // Track flashcard view on component mount
+    useEffect(() => {
+        if (flashcards && flashcards.length > 0) {
+            analytics.trackFlashcardView();
+        }
+    }, []);
 
     const handleFlip = (index: number) => {
         const newFlipped = new Set(flippedIndices);
-        if (newFlipped.has(index)) {
+        const wasFlipped = newFlipped.has(index);
+        if (wasFlipped) {
             newFlipped.delete(index);
         } else {
             newFlipped.add(index);
         }
         setFlippedIndices(newFlipped);
+        
+        // Track flashcard flip
+        analytics.trackUserInteraction('flashcard_flip', { 
+            card_index: index + 1,
+            action: wasFlipped ? 'show_front' : 'show_back',
+            term: flashcards[index]?.term 
+        });
     };
 
     const handleNext = () => {
-        setCurrentIndex((prev) => (prev + 1) % flashcards.length);
+        setCurrentIndex((prev) => {
+            const newIndex = (prev + 1) % flashcards.length;
+            // Track flashcard navigation
+            analytics.trackUserInteraction('flashcard_next', { 
+                from_card: prev + 1, 
+                to_card: newIndex + 1,
+                total_cards: flashcards.length 
+            });
+            return newIndex;
+        });
     };
 
     const handlePrev = () => {
-        setCurrentIndex((prev) => (prev - 1 + flashcards.length) % flashcards.length);
+        setCurrentIndex((prev) => {
+            const newIndex = (prev - 1 + flashcards.length) % flashcards.length;
+            // Track flashcard navigation
+            analytics.trackUserInteraction('flashcard_prev', { 
+                from_card: prev + 1, 
+                to_card: newIndex + 1,
+                total_cards: flashcards.length 
+            });
+            return newIndex;
+        });
     };
     
     const handleTouchStart = (e: React.TouchEvent) => {

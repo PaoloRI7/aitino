@@ -34,6 +34,7 @@ import {
   hasCurrentSession, 
   setupPageRefreshWarning 
 } from './services/sessionPersistence';
+import { analytics } from './services/analytics';
 
 
 type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits';
@@ -178,6 +179,9 @@ export default function App() {
     setMainView(view);
     // Scroll to top when changing views
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    
+    // Track page navigation
+    analytics.trackPageView(`AiTino - ${view.charAt(0).toUpperCase() + view.slice(1)}`, window.location.href);
   }, [mainView]);
 
   const goBack = useCallback(() => {
@@ -204,8 +208,12 @@ export default function App() {
     setLocalError(null);
     setRetryAction(null);
 
+    // Track file upload attempt
+    analytics.trackUserInteraction('file_upload_start', 'image_file', 'upload');
+
     if (file.size > MAX_FILE_SIZE_BYTES) {
         setLocalError(`L'immagine è troppo grande (${(file.size / 1024 / 1024).toFixed(1)}MB). Prova con un'immagine più piccola (max ${MAX_FILE_SIZE_MB}MB) per evitare problemi di stabilità.`);
+        analytics.trackError('file_too_large', `File size: ${(file.size / 1024 / 1024).toFixed(1)}MB`, 'upload');
         setIsProcessing(false);
         return;
     }
@@ -213,9 +221,11 @@ export default function App() {
     try {
         const resizedImage = await resizeImage(file, 1280);
         setImageToCrop(resizedImage);
+        analytics.trackUserInteraction('file_upload_success', 'image_file', 'upload');
     } catch (e) {
         const errorMessage = e instanceof Error ? e.message : "Impossibile caricare l'immagine.";
         setLocalError(errorMessage);
+        analytics.trackError('file_upload_failed', errorMessage, 'upload');
     } finally {
         setIsProcessing(false);
     }
@@ -246,6 +256,7 @@ export default function App() {
         };
         
         setProcessedPages(prev => [...prev, newPage]);
+        analytics.trackUserInteraction('image_processed', 'page_crop', 'upload');
 
     } catch (e) {
         console.error(e);
@@ -262,6 +273,9 @@ export default function App() {
 
   const handleStartStudy = useCallback(async () => {
     if (processedPages.length === 0) return;
+
+    // Track study session start
+    analytics.trackStudyAction('study_session_start', undefined, undefined);
 
     setIsAIProcessing(true);
     setLocalError(null);
@@ -303,6 +317,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
       setChatHistory([displaySystemMessage]);
       
       navigateTo('studying');
+      analytics.trackStudyAction('study_content_generated', undefined, undefined);
     } catch (e) {
       console.error(e);
       setLocalError('Impossibile generare il materiale di studio. La connessione con i server magici è fallita.');
@@ -315,6 +330,9 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
 
   const handleSendMessage = useCallback(async (message: string) => {
     if (isAnswering) return;
+    
+    // Track chat message
+    analytics.trackChatMessage('user');
     
     setIsAnswering(true);
     const newUserMessage: ChatMessage = { role: 'user', text: message };
