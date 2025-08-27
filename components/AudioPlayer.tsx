@@ -59,6 +59,13 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         return;
       }
 
+      // Se l'API esterna non è disponibile, usa direttamente il browser
+      if (!voiceService.isApiAvailable()) {
+        console.log('[AudioPlayer] API non disponibile, utilizzo diretto del browser');
+        await playWithBrowserSynthesis(cleanText);
+        return;
+      }
+
       // Controlla se l'audio è già in cache e di che tipo
       const cachedAudioUrl = voiceService.isAudioCached(cleanText) 
         ? await voiceService.generateAudioUrl(cleanText)

@@ -83,6 +83,7 @@ function playTextWithBrowser(text: string): Promise<void> {
 class VoiceService {
   private readonly apiUrl = '/api/voice'; // Usa il proxy Vite
   private audioCache = new Map<string, string>(); // Cache per gli URL audio pre-generati
+  private apiUnavailable = false; // Flag per tracciare se l'API esterna è non disponibile
 
   constructor() {
     // Le credenziali sono ora gestite dal proxy Vite
@@ -96,6 +97,13 @@ class VoiceService {
   }
 
   /**
+   * Verifica se l'API esterna è disponibile
+   */
+  isApiAvailable(): boolean {
+    return !this.apiUnavailable;
+  }
+
+  /**
    * Genera audio da testo utilizzando l'API esterna con fallback al browser
    * @param text Il testo da convertire in audio
    * @returns Promise<Blob | null> L'audio in formato MP3/WAV o null se non disponibile
@@ -104,6 +112,12 @@ class VoiceService {
 
     if (!text || text.trim().length === 0) {
       throw new Error('Text cannot be empty');
+    }
+
+    // Se l'API è già nota come non disponibile, usa direttamente il browser
+    if (this.apiUnavailable) {
+      console.log('[VoiceService] API esterna non disponibile, utilizzo diretto del browser');
+      return await this.synthesizeWithBrowserFallback(text.trim());
     }
 
     // Prima prova con l'API esterna
@@ -119,13 +133,16 @@ class VoiceService {
           'Content-Type': 'application/json'
           // L'autenticazione è gestita dal proxy
         },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        // Evita popup di autenticazione del browser
+        credentials: 'omit'
       });
 
       if (!response.ok) {
         // Se l'API non è disponibile (405, 404, etc.), usa il fallback al browser
         if (response.status === 405 || response.status === 404 || response.status === 502) {
           console.warn(`[VoiceService] API vocale non disponibile (${response.status}). Utilizzo sintesi vocale del browser.`);
+          this.apiUnavailable = true; // Marca l'API come non disponibile
           return await this.synthesizeWithBrowserFallback(text.trim());
         }
         
@@ -151,6 +168,7 @@ class VoiceService {
       // Se è un errore di rete o di configurazione, usa il fallback al browser
       if (error instanceof TypeError || error.message.includes('Failed to fetch')) {
         console.warn('[VoiceService] Errore di rete. Utilizzo sintesi vocale del browser.');
+        this.apiUnavailable = true; // Marca l'API come non disponibile
         return await this.synthesizeWithBrowserFallback(text.trim());
       }
       
