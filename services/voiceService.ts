@@ -112,6 +112,12 @@ class VoiceService {
         format: 'mp3'
       };
 
+      console.log('[VoiceService] Tentativo chiamata API esterna:', {
+        url: this.apiUrl,
+        textLength: text.trim().length,
+        timestamp: new Date().toISOString()
+      });
+
       const response = await fetch(this.apiUrl, {
         method: 'POST',
         headers: {
@@ -123,6 +129,13 @@ class VoiceService {
         credentials: 'omit'
       });
 
+      console.log('[VoiceService] Risposta API ricevuta:', {
+        status: response.status,
+        statusText: response.statusText,
+        contentType: response.headers.get('content-type'),
+        timestamp: new Date().toISOString()
+      });
+
       if (!response.ok) {
         // Se l'API non è disponibile (405, 404, etc.), usa il fallback al browser
         if (response.status === 405 || response.status === 404 || response.status === 502) {
@@ -132,6 +145,7 @@ class VoiceService {
         }
         
         const errorText = await response.text();
+        console.error('[VoiceService] Errore API:', { status: response.status, error: errorText });
         throw new Error(`Voice API error (${response.status}): ${errorText}`);
       }
 

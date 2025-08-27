@@ -22,8 +22,17 @@ export default defineConfig(({ mode }) => {
             configure: (proxy, options) => {
               proxy.on('proxyReq', (proxyReq, req, res) => {
                 // Aggiungi l'autenticazione Basic Auth
-                const auth = Buffer.from(`${env.VITE_VOICE_API_USERNAME}:${env.VITE_VOICE_API_PASSWORD}`).toString('base64');
+                // Prima prova con le variabili di ambiente, poi fallback hardcoded per test
+                const username = env.VITE_VOICE_API_USERNAME || 'paolo';
+                const password = env.VITE_VOICE_API_PASSWORD || 'paolo123';
+                const auth = Buffer.from(`${username}:${password}`).toString('base64');
                 proxyReq.setHeader('Authorization', `Basic ${auth}`);
+                
+                console.log('[Proxy] Using auth for voice API:', {
+                  username: username,
+                  hasPassword: !!password,
+                  usingFallback: !env.VITE_VOICE_API_USERNAME || !env.VITE_VOICE_API_PASSWORD
+                });
               });
             }
           }
