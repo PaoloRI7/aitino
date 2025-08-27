@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { GameCharacter } from './GameCharacter';
 import { PlayIcon } from './IconComponents';
+import { AdSenseBanner } from './AdSenseBanner';
 
 interface MiniGameProps {
   message?: string;
@@ -625,18 +626,14 @@ export const MiniGame: React.FC<MiniGameProps> = ({
 
       {/* Spazi Pubblicitari Integrati */}
       <div className="mt-4 space-y-3">
-        {/* Banner pubblicitario principale - stile gaming */}
+        {/* Banner AdSense - Responsive */}
         <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 p-1">
-          <div className="bg-white rounded-lg p-4 text-center relative">
+          <div className="bg-white rounded-lg p-3 text-center relative min-h-[100px] flex items-center justify-center">
             <div className="absolute top-1 right-2 text-xs text-gray-400">Sponsorizzato</div>
-            <div className="flex items-center justify-center space-x-3">
-              <div className="text-2xl">🎮</div>
-              <div>
-                <div className="text-lg font-bold text-gray-800">Scopri i Migliori Giochi!</div>
-                <div className="text-sm text-gray-600">Divertimento garantito per tutti</div>
-              </div>
-              <div className="text-2xl">🏆</div>
-            </div>
+            <AdSenseBanner 
+              adFormat="rectangle"
+              className="w-full"
+            />
           </div>
         </div>
 
