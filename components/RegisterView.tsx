@@ -5,7 +5,7 @@ import { translateAuthError } from '../utils/errorTranslations';
 
 interface RegisterViewProps {
     onSwitchToLogin: () => void;
-    onRegistrationSuccess?: () => void;
+    onRegistrationSuccess?: (email: string) => void;
 }
 
 export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin, onRegistrationSuccess }) => {
@@ -22,10 +22,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin, onR
         setMessage('');
         const result = await signUp({ email, password });
         if (result) {
-            setMessage('Registrazione completata! Controlla la tua email per confermare il tuo account.');
-            // Chiama il callback per passare alla modale di login
+            setMessage('Registrazione completata! Inserisci il codice di conferma ricevuto via email.');
+            // Chiama il callback per passare alla modale di conferma email
             setTimeout(() => {
-                onRegistrationSuccess?.();
+                onRegistrationSuccess?.(email);
             }, 2000); // Aspetta 2 secondi per mostrare il messaggio di successo
         }
     };

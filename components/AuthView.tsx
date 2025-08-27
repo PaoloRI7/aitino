@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { LoginView } from './LoginView';
 import { RegisterView } from './RegisterView';
+import { EmailConfirmationView } from './EmailConfirmationView';
 import { XIcon } from './IconComponents';
 import { useAuth } from './AuthContext';
 
-type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'register' | 'email-confirmation';
 
 interface AuthViewProps {
     initialMode: AuthMode;
@@ -14,6 +15,7 @@ interface AuthViewProps {
 export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
     const [mode, setMode] = useState<AuthMode>(initialMode);
     const [showEmailConfirmation, setShowEmailConfirmation] = useState(false);
+    const [registeredEmail, setRegisteredEmail] = useState('');
     const { clearError } = useAuth();
 
     const handleClose = () => {
@@ -32,7 +34,18 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
         setMode('login');
     };
 
-    const handleRegistrationSuccess = () => {
+    const handleRegistrationSuccess = (email: string) => {
+        clearError();
+        setRegisteredEmail(email);
+        setMode('email-confirmation');
+    };
+
+    const handleEmailConfirmationSuccess = () => {
+        clearError();
+        onClose(); // Chiudi la modale dopo il login automatico
+    };
+
+    const handleBackToLogin = () => {
         clearError();
         setShowEmailConfirmation(true);
         setMode('login');
@@ -59,10 +72,16 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode, onClose }) => {
                         onSwitchToRegister={handleSwitchToRegister} 
                         showEmailConfirmationMessage={showEmailConfirmation}
                     />
-                ) : (
+                ) : mode === 'register' ? (
                     <RegisterView 
                         onSwitchToLogin={handleSwitchToLogin} 
                         onRegistrationSuccess={handleRegistrationSuccess}
+                    />
+                ) : (
+                    <EmailConfirmationView 
+                        email={registeredEmail}
+                        onConfirmationSuccess={handleEmailConfirmationSuccess}
+                        onBack={handleBackToLogin}
                     />
                 )}
             </div>

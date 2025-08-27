@@ -20,11 +20,11 @@ const sparkles = [
 export const Loader: React.FC<LoaderProps> = ({ message, description }) => {
   return (
     <div className="flex flex-col items-center justify-center p-8 space-y-6 w-full h-full">
-      <div className="relative w-40 h-40">
+      <div className="relative w-40 h-40 flex items-center justify-center">
         <img 
           src="/media/logo_aitino.svg"
           alt="AiTino Logo"
-          className="h-16 w-16 mb-4 animate-bounce"
+          className="h-16 w-16 animate-bounce absolute z-10"
         />
         {sparkles.map((s, i) => (
           <div

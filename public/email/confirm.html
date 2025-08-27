@@ -4,43 +4,106 @@
   <meta charset="UTF-8">
   <title>Conferma la tua registrazione - Aitino</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Nota: usare sempre stili inline per compatibilità con i client email -->
 </head>
 <body style="margin:0; padding:0; background-color:#f9fafb; font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <table width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#f9fafb" role="presentation">
     <tr>
       <td align="center" style="padding:40px 20px;">
         <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff; border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,0.05); overflow:hidden;">
+          <!-- Header/logo -->
           <tr>
             <td align="center" style="padding:30px 20px 10px;">
-              <img src="https://app.aitino.it/media/logo_aitino.png" alt="Aitino" width="180" style="display:block; margin:0 auto 20px; border:0; outline:none; text-decoration:none; height:auto;">
-
-              <h1 style="margin:0; font-size:24px; font-weight:700; color:#111827;">Conferma la tua registrazione</h1>
+              <img src="https://app.aitino.it/media/logo_aitino.png" alt="Aitino" width="180" style="display:block; margin:0 auto 16px; border:0; outline:none; text-decoration:none; height:auto;">
+              <h1 style="margin:0; font-size:24px; font-weight:800; color:#111827; letter-spacing:0.2px;">
+                Benvenuto in Aitino! <span aria-hidden="true">🔑</span>
+              </h1>
             </td>
           </tr>
+
+          <!-- Testo introduttivo -->
           <tr>
-            <td align="center" style="padding:20px 40px;">
-              <p style="font-size:16px; color:#374151; line-height:1.5; margin:0 0 24px;">
-                Ciao {{ .Email }},<br/>
-                grazie per esserti registrato su <strong>Aitino</strong>!<br/>
-                Per completare la tua registrazione, clicca sul pulsante qui sotto.
+            <td align="center" style="padding:18px 40px 8px;">
+              <p style="font-size:16px; color:#374151; line-height:1.55; margin:0;">
+                Ciao <strong style="color:#111827;">{{ .Email }}</strong>, grazie per esserti registrato!<br>
+                Per completare la registrazione puoi:
               </p>
+            </td>
+          </tr>
+
+          <!-- CTA: bottone conferma -->
+          <tr>
+            <td align="center" style="padding:8px 40px 0;">
               <a href="{{ .ConfirmationURL }}"
-                 style="display:inline-block; padding:16px 40px; font-size:18px; font-weight:700; color:#ffffff; text-decoration:none; border-radius:9999px;
-                        background:linear-gradient(to bottom right, #facc15, #f97316);
-                        box-shadow:0 8px 20px rgba(250, 204, 21, 0.4);
-                        transition:all 0.3s ease;">
-                Conferma Email
+                 style="display:inline-block; padding:16px 40px; font-size:18px; font-weight:800; color:#ffffff; text-decoration:none; border-radius:9999px;
+                        background:linear-gradient(135deg,#facc15,#f97316);
+                        box-shadow:0 10px 22px rgba(250,204,21,0.40);">
+                Conferma la tua email
               </a>
             </td>
           </tr>
+
+          <!-- Oppure: codice di conferma -->
           <tr>
-            <td align="center" style="padding:30px 20px 40px;">
-              <p style="font-size:14px; color:#6b7280; margin:0;">
-                Se non hai creato tu questo account, puoi ignorare questa email.
+            <td align="center" style="padding:26px 40px 0;">
+              <p style="font-size:14px; color:#6b7280; margin:0 0 10px;">
+                Oppure inserisci questo <strong style="color:#111827;">codice di conferma</strong> nella schermata dell’app:
+              </p>
+              <!-- Card con codice -->
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto; background:#111827; border-radius:12px; box-shadow:0 6px 18px rgba(0,0,0,0.15);">
+                <tr>
+                  <td style="padding:18px 26px;">
+                    <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace; font-size:22px; font-weight:800; letter-spacing:4px; color:#fefce8;">
+                      {{ .Token }}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              <p style="font-size:12px; color:#9ca3af; margin:10px 0 0;">
+                Suggerimento: copia-incolla funziona! <span aria-hidden="true">✨</span>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Divider -->
+          <tr>
+            <td style="padding:24px 40px 0;">
+              <hr style="border:none; height:1px; background:#f3f4f6; margin:0;">
+            </td>
+          </tr>
+
+          <!-- Info utili -->
+          <tr>
+            <td align="left" style="padding:18px 40px 0;">
+              <p style="font-size:13px; color:#6b7280; line-height:1.6; margin:0;">
+                Se il pulsante non funziona, copia questo link nel browser:<br>
+                <span style="word-break:break-all; color:#111827;">{{ .ConfirmationURL }}</span>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:28px 20px 34px;">
+              <p style="font-size:12px; color:#9ca3af; margin:0 0 6px;">
+                Non hai richiesto tu questo account? Ignora questa email.
+              </p>
+              <p style="font-size:12px; color:#9ca3af; margin:0;">
+                © Aitino • Tutti i diritti riservati
               </p>
             </td>
           </tr>
         </table>
+
+        <!-- Hint secondario (fuori dalla card) -->
+        <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="margin-top:12px;">
+          <tr>
+            <td align="center" style="font-size:12px; color:#9ca3af;">
+              Questa email funziona anche se le immagini sono disattivate.
+            </td>
+          </tr>
+        </table>
+
       </td>
     </tr>
   </table>

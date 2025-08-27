@@ -261,8 +261,18 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
         <!-- Brand AiTino -->
         <g transform="translate(200, 520)">
           <rect x="-80" y="-15" width="160" height="30" rx="15" fill="rgba(255,255,255,0.2)"/>
-          <text x="0" y="5" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="18" font-weight="bold">
-            🦕 AiTino Quiz
+          <!-- Logo AiTino -->
+          <g transform="translate(-70, -8) scale(0.15)">
+            <ellipse cx="60" cy="50" rx="40" ry="30" fill="#664EA9"/>
+            <ellipse cx="50" cy="42" rx="5" ry="7" fill="#110F22"/>
+            <ellipse cx="70" cy="42" rx="5" ry="7" fill="#110F22"/>
+            <path d="M42 55 Q60 65 78 55" stroke="#110F22" stroke-width="2" fill="none"/>
+            <!-- Cappello magico -->
+            <polygon points="30,30 90,30 80,15 40,15" fill="#FEC703"/>
+            <circle cx="60" cy="20" r="2" fill="#E9939F"/>
+          </g>
+          <text x="20" y="5" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="18" font-weight="bold">
+            AiTino Quiz
           </text>
         </g>
         
@@ -474,7 +484,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
               <img 
                 src="/media/aitino_libro.svg" 
                 alt="AiTino con libro" 
-                className="w-16 h-16 object-contain relative z-0"
+                className="w-16 h-16 object-contain relative z-20"
               />
             </div>
           </div>
@@ -530,7 +540,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
             <img 
               src="/media/aitino_bacchetta.svg" 
               alt="AiTino con bacchetta" 
-              className="w-16 h-16 object-contain relative z-0"
+              className="w-16 h-16 object-contain relative z-20"
             />
           </div>
         </div>

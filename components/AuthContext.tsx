@@ -10,6 +10,7 @@ interface AuthContextType {
     signIn: (credentials: SignUpWithPasswordCredentials) => Promise<void>;
     signUp: (credentials: SignUpWithPasswordCredentials) => Promise<boolean>;
     signOut: () => Promise<void>;
+    verifyOtp: (email: string, token: string) => Promise<boolean>;
     clearError: () => void;
 }
 
@@ -100,6 +101,28 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     };
 
+    const verifyOtp = async (email: string, token: string): Promise<boolean> => {
+        if (!supabase) {
+            setError(createNotConfiguredError());
+            return false;
+        }
+        setLoading(true);
+        const { error } = await supabase.auth.verifyOtp({
+            email,
+            token,
+            type: 'signup'
+        });
+        if (error) {
+            setError(error);
+            setLoading(false);
+            return false;
+        } else {
+            setError(null);
+            setLoading(false);
+            return true;
+        }
+    };
+
     const value = {
         session,
         user,
@@ -108,6 +131,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         signIn,
         signUp,
         signOut,
+        verifyOtp,
         clearError,
     };
 

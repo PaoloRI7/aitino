@@ -402,9 +402,11 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
               content: studyContent,
             };
             await saveSessionToStorage(user, session);
+            setIsLoading(false);
             resolve();
           } catch(e) {
              setLocalError("Impossibile aggiornare la sessione: " + translateSupabaseError((e as Error).message));
+             setIsLoading(false);
              resolve();
           } finally {
              setIsProcessingComplete(true);
