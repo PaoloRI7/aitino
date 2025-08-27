@@ -9,9 +9,15 @@ interface AudioPlayerProps {
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false); // Nuovo stato per tracciare la generazione audio
   const [usingBrowserSynthesis, setUsingBrowserSynthesis] = useState(false);
+  const [isPaused, setIsPaused] = useState(false); // Nuovo stato per tracciare se l'audio è in pausa
+  const [currentTime, setCurrentTime] = useState(0); // Posizione corrente dell'audio
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const browserTextRef = useRef<string>(''); // Testo per la sintesi browser
+  const browserWordsRef = useRef<string[]>([]); // Parole per la sintesi browser
+  const browserCurrentWordRef = useRef<number>(0); // Parola corrente per la sintesi browser
   
   // Controlla se l'audio è già in cache
   const isAudioReady = voiceService.isAudioCached(text);
@@ -26,31 +32,49 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       utteranceRef.current = null;
     }
     setIsPlaying(false);
+    setIsPaused(false);
+    setCurrentTime(0);
     setUsingBrowserSynthesis(false);
+    browserCurrentWordRef.current = 0;
   }, [usingBrowserSynthesis]);
 
 
   const handlePlayPause = async () => {
-    if (isLoading) return;
+    // Previeni chiamate multiple se è già in corso una generazione audio
+    if (isLoading || isGeneratingAudio) return;
 
-    // Se sta già riproducendo, ferma la riproduzione
+    // Se sta già riproducendo, metti in pausa
     if (isPlaying) {
       if (usingBrowserSynthesis) {
-        // Ferma il sintetizzatore del browser usando il voiceService
+        // Pausa il sintetizzatore del browser
         voiceService.stopBrowserSynthesis();
         utteranceRef.current = null;
       } else if (audioRef.current) {
-        // Ferma l'audio dell'API esterna
+        // Pausa l'audio dell'API esterna e salva la posizione
         audioRef.current.pause();
+        setCurrentTime(audioRef.current.currentTime);
       }
       setIsPlaying(false);
-      setUsingBrowserSynthesis(false);
+      setIsPaused(true);
+      return;
+    }
+
+    // Se è in pausa, riprendi la riproduzione
+    if (isPaused) {
+      if (usingBrowserSynthesis) {
+        // Riprendi la sintesi browser dalla parola corrente
+        await resumeBrowserSynthesis();
+      } else if (audioRef.current) {
+        // Riprendi l'audio dell'API esterna dalla posizione salvata
+        audioRef.current.currentTime = currentTime;
+        await audioRef.current.play();
+        setIsPlaying(true);
+        setIsPaused(false);
+      }
       return;
     }
 
     try {
-      setIsLoading(true);
-      
       // Rimuovi gli asterischi dal testo per la sintesi vocale
       const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '');
       
@@ -62,12 +86,14 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       // Se l'API esterna non è disponibile, usa direttamente il browser
       if (!voiceService.isApiAvailable()) {
         console.log('[AudioPlayer] API non disponibile, utilizzo diretto del browser');
+        setIsLoading(true);
         await playWithBrowserSynthesis(cleanText);
         return;
       }
 
       // Controlla se l'audio è già in cache
       if (voiceService.isAudioCached(cleanText)) {
+        setIsLoading(true);
         const cachedAudioUrl = await voiceService.generateAudioUrl(cleanText);
         
         // Se l'audio in cache proviene dal browser, usa direttamente speechSynthesis
@@ -85,6 +111,11 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         }
       }
 
+      // Se l'audio non è in cache, inizia la generazione
+      setIsGeneratingAudio(true);
+      setIsLoading(true);
+      console.log('[AudioPlayer] Inizio generazione nuovo audio...');
+      
       // Prova a generare nuovo audio solo se l'API è disponibile
       const audioUrl = await voiceService.generateAudioUrl(cleanText);
       
@@ -112,6 +143,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       setUsingBrowserSynthesis(false);
     } finally {
       setIsLoading(false);
+      setIsGeneratingAudio(false);
     }
   };
 
@@ -119,21 +151,67 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
     try {
       setUsingBrowserSynthesis(true);
       setIsPlaying(true);
+      setIsPaused(false);
       setIsLoading(false); // Rimuovi il loading quando inizia la riproduzione
+      
+      // Salva il testo e dividi in parole per la gestione della pausa/ripresa
+      browserTextRef.current = cleanText;
+      browserWordsRef.current = cleanText.split(' ');
+      browserCurrentWordRef.current = 0;
       
       // Usa il metodo del voiceService per la riproduzione manuale
       await voiceService.playTextWithBrowser(cleanText);
       
       // La riproduzione è terminata
       setIsPlaying(false);
+      setIsPaused(false);
       setUsingBrowserSynthesis(false);
       utteranceRef.current = null;
+      browserCurrentWordRef.current = 0;
       
     } catch (error) {
       console.error('Errore nella sintesi vocale del browser:', error);
       setIsPlaying(false);
+      setIsPaused(false);
       setUsingBrowserSynthesis(false);
       utteranceRef.current = null;
+      browserCurrentWordRef.current = 0;
+      throw error;
+    }
+  };
+
+  const resumeBrowserSynthesis = async () => {
+    try {
+      if (browserWordsRef.current.length === 0) {
+        // Se non ci sono parole salvate, riprendi dall'inizio
+        await playWithBrowserSynthesis(browserTextRef.current);
+        return;
+      }
+      
+      // Riprendi dalla parola corrente
+      const remainingText = browserWordsRef.current.slice(browserCurrentWordRef.current).join(' ');
+      
+      if (remainingText.trim()) {
+        setUsingBrowserSynthesis(true);
+        setIsPlaying(true);
+        setIsPaused(false);
+        
+        await voiceService.playTextWithBrowser(remainingText);
+        
+        // La riproduzione è terminata
+        setIsPlaying(false);
+        setIsPaused(false);
+        setUsingBrowserSynthesis(false);
+        utteranceRef.current = null;
+        browserCurrentWordRef.current = 0;
+      }
+    } catch (error) {
+      console.error('Errore nella ripresa sintesi vocale del browser:', error);
+      setIsPlaying(false);
+      setIsPaused(false);
+      setUsingBrowserSynthesis(false);
+      utteranceRef.current = null;
+      browserCurrentWordRef.current = 0;
       throw error;
     }
   };
@@ -144,26 +222,36 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
     
     audio.onended = () => {
       setIsPlaying(false);
+      setIsPaused(false);
+      setCurrentTime(0);
       URL.revokeObjectURL(audioUrl);
     };
     
     audio.onerror = () => {
       console.error('Errore durante la riproduzione audio API esterna');
       setIsPlaying(false);
+      setIsPaused(false);
+      setCurrentTime(0);
       URL.revokeObjectURL(audioUrl);
+    };
+    
+    // Aggiungi listener per aggiornare la posizione corrente
+    audio.ontimeupdate = () => {
+      setCurrentTime(audio.currentTime);
     };
     
     await audio.play();
     setIsPlaying(true);
+    setIsPaused(false);
   };
 
   return (
     <div className="flex items-center gap-2">
       <button
         onClick={handlePlayPause}
-        disabled={isLoading || !text.trim()}
+        disabled={(isLoading || isGeneratingAudio) || !text.trim()}
         className={`p-2 rounded-full transition-colors ${
-          isLoading || !text.trim()
+          (isLoading || isGeneratingAudio) || !text.trim()
             ? 'bg-slate-50 text-slate-300 cursor-not-allowed'
             : usingBrowserSynthesis
             ? 'bg-blue-100 text-blue-600 hover:bg-blue-200 hover:text-blue-700'
@@ -172,23 +260,31 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
             : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-green-600'
         }`}
         aria-label={
-          isLoading 
+          isGeneratingAudio
+            ? 'Generazione audio in corso...'
+            : isLoading 
             ? 'Caricamento...' 
             : isPlaying 
             ? (usingBrowserSynthesis ? 'Pausa (Browser)' : 'Pausa') 
+            : isPaused
+            ? 'Riprendi'
             : isAudioReady 
             ? 'Riproduci (pronto)' 
             : 'Riproduci'
         }
         title={
-          usingBrowserSynthesis
+          isGeneratingAudio
+            ? 'Generazione audio in corso, attendere...'
+            : isPaused
+            ? 'Riprendi la riproduzione da dove si era fermata'
+            : usingBrowserSynthesis
             ? 'Riproduzione con sintetizzatore del browser'
             : isAudioReady 
             ? 'Audio già pronto per la riproduzione' 
             : 'Genera e riproduci audio'
         }
       >
-        {isLoading ? (
+        {(isLoading || isGeneratingAudio) ? (
           <div className="w-5 h-5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
         ) : isPlaying ? (
           <PauseIcon className="w-5 h-5" />

@@ -106,16 +106,26 @@ Estrai e trascrivi TUTTO il testo presente nelle immagini, inclusi titoli, sotto
 
 SECONDA FASE - ANALISI E CREAZIONE MATERIALI:
 
-1. **RIASSUNTO DETTAGLIATO E ORGANIZZATO**: Crea un riassunto molto dettagliato e ben strutturato che utilizzi tecniche di psicologia cognitiva:
-   - LUNGHEZZA: Almeno 300-500 parole per coprire tutti gli aspetti importanti
-   - FORMATTAZIONE: Usa **grassetto** (con doppi asterischi) per evidenziare concetti chiave, titoli di sezioni, termini importanti e definizioni
-   - STRUTTURA: Organizza in sezioni logiche con titoli in grassetto (es. **Concetti Fondamentali**, **Processi Chiave**, **Applicazioni Pratiche**)
-   - GERARCHIA: Segui la "Piramide della Conoscenza" (fatti → concetti → principi → applicazioni)
-   - CHUNKING: Raggruppa informazioni correlate in paragrafi tematici ben definiti
-   - COLLEGAMENTI: Crea collegamenti espliciti tra nuovi concetti e conoscenze pregresse
-   - MEMORIZZAZIONE: Integra "Ancore Mnemoniche" (acronimi, rime, associazioni) per i concetti chiave
-   - NARRATIVA: Utilizza la "Tecnica della Storia" per rendere memorabili sequenze e processi
-   - PATTERN: Evidenzia in grassetto pattern ricorrenti e strutture logiche
+1. **RIASSUNTO DISCORSIVO E MEMORABILE**: Crea un riassunto dettagliato, scorrevole e ottimizzato per l'ascolto che utilizzi tecniche avanzate di memorizzazione:
+   - LUNGHEZZA DINAMICA: Adatta la lunghezza in base alla complessità e ricchezza del contenuto originale:
+     * Testi brevi (1-2 pagine): 150-250 parole
+     * Testi lunghi (3-4 pagine): 250-500 parole massimo
+     * Valuta autonomamente quanti concetti chiave meritano approfondimento basandoti sulla densità informativa
+   - STILE DISCORSIVO: Scrivi in modo fluido e conversazionale, come se stessi spiegando a voce a uno studente, evitando elenchi puntati e strutture troppo rigide
+   - FORMATTAZIONE: Usa **grassetto** (con doppi asterischi) per evidenziare concetti chiave, ma integrati naturalmente nel discorso
+   - FLUIDITÀ NARRATIVA: Utilizza connettori logici ("inoltre", "tuttavia", "di conseguenza", "allo stesso modo") per creare un flusso narrativo continuo
+   - TECNICHE DI MEMORIZZAZIONE:
+     * **Storytelling**: Trasforma concetti astratti in storie concrete e visualizzabili
+     * **Analogie e Metafore**: Usa paragoni con situazioni familiari ("come quando...", "immagina di...")
+     * **Acronimi Mnemonici**: Crea acronimi memorabili per liste e sequenze
+     * **Associazioni Visive**: Descrivi immagini mentali vivide per concetti complessi
+     * **Ripetizione Spaziata**: Riprendi concetti chiave in punti diversi del riassunto
+   - RITMO E PAUSE NATURALI: Struttura frasi di lunghezza variabile per creare un ritmo piacevole all'ascolto
+     * Usa il tag <break time="500ms"/> per inserire pause naturali tra concetti importanti
+     * Inserisci pause dopo definizioni complesse, prima di esempi significativi, e tra sezioni tematiche
+     * Le pause aiutano la comprensione e la memorizzazione durante l'ascolto
+   - COINVOLGIMENTO: Usa domande retoriche e riferimenti diretti al lettore ("noterai che...", "è importante ricordare che...")
+   - ESEMPI CONCRETI: Integra esempi pratici e situazioni reali per rendere i concetti tangibili
 
 2. **PUNTI CHIAVE STRATEGICI**: Identifica 3-5 concetti fondamentali utilizzando:
    - La "Regola del 7±2" per ottimizzare il carico cognitivo
