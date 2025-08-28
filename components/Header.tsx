@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { UserIcon, StarIcon } from './IconComponents';
-import { logoAitino } from '../assets/images';
+import { logoAitinoHeader } from '../assets/images';
 
 interface HeaderProps {
   onUserClick: () => void;
@@ -88,18 +88,12 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="relative z-20 bg-gradient-to-r from-teal-500 to-cyan-500 text-white shadow-md">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center">
             <img 
-              src={logoAitino}
-              alt="Logo gattino mago di AiTino"
-              className="h-14 w-14 drop-shadow-lg"
+              src={logoAitinoHeader}
+              alt="Logo AiTino con gattino mago e scritta"
+              className="h-16 drop-shadow-lg"
             />
-            <span 
-              className="text-3xl font-extrabold tracking-widest"
-              style={{ textShadow: '1px 1px 3px rgba(0,0,0,0.2)', fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}
-            >
-              AiTINO
-            </span>
           </div>
           
           {isLoggedIn ? (
