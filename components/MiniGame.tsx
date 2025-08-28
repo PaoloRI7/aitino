@@ -694,23 +694,23 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           </div>
         </div>
 
-        {/* Banner secondario - stile educativo */}
-        <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-green-500 via-teal-500 to-blue-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
+        {/* Ringraziamenti Speciali - Scuola Massimo Troisi */}
+        <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-blue-500 via-cyan-500 to-teal-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
           <div className={`bg-white rounded-md text-center relative ${
             isMobile ? 'p-2' : 'p-3'
           }`}>
-            <div className="absolute top-0.5 right-1 text-xs text-gray-400">Ads</div>
+            <div className="absolute top-0.5 right-1 text-xs text-gray-400">🙏</div>
             <div className="flex items-center justify-center space-x-2">
-              <div className={isMobile ? 'text-base' : 'text-xl'}>📚</div>
+              <div className={isMobile ? 'text-base' : 'text-xl'}>🏫</div>
               <div>
-                <div className={`font-semibold text-gray-800 ${
+                <div className={`font-semibold text-blue-800 ${
                   isMobile ? 'text-sm' : 'text-base'
-                }`}>Potenzia il Tuo Studio</div>
-                <div className={`text-gray-600 ${
+                }`}>Scuola Massimo Troisi</div>
+                <div className={`text-blue-600 ${
                   isMobile ? 'text-xs' : 'text-xs'
-                }`}>Strumenti avanzati</div>
+                }`}>Napoli - Grazie per l'ispirazione! 📚</div>
               </div>
-              <div className={isMobile ? 'text-base' : 'text-xl'}>⚡</div>
+              <div className={isMobile ? 'text-base' : 'text-xl'}>✨</div>
             </div>
           </div>
         </div>

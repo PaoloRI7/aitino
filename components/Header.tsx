@@ -92,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
             <img 
               src={logoAitinoHeader}
               alt="Logo AiTino con gattino mago e scritta"
-              className="h-16 drop-shadow-lg"
+              className="h-12 object-contain drop-shadow-lg"
             />
           </div>
           
@@ -119,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
                <div className="hidden sm:flex items-center gap-2">
                  <button
                    onClick={onLoginClick}
-                   className="px-4 py-2 text-sm font-medium text-white border border-white/30 hover:bg-white/20 rounded-lg transition-colors"
+                   className="px-4 py-2 text-sm font-medium text-white hover:bg-white/20 rounded-lg transition-colors"
                  >
                    Accedi
                  </button>
