@@ -1,5 +1,4 @@
 import React from 'react';
-import { logoAitino } from '../assets/images';
 
 interface CreditsViewProps {
     onClose: () => void;
@@ -8,26 +7,25 @@ interface CreditsViewProps {
 export const CreditsView: React.FC<CreditsViewProps> = ({ onClose }) => {
     return (
         <div className="animate-fade-in p-4 text-center flex flex-col items-center justify-center h-full">
-            <div className="flex-grow flex flex-col items-center justify-center">
-                <div className="mb-6 flex flex-col items-center">
-                    <div className="flex items-center gap-3 mb-4">
-                        <img
-                            src={logoAitino}
-                            alt="AiTINO Logo"
-                            className="w-16 h-16 object-contain"
-                        />
-                        <span className="text-3xl font-bold text-slate-800 tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
-                    </div>
+            <div className="flex-grow flex flex-col items-center justify-center mt-8">
+                <h2 className="text-2xl font-extrabold text-slate-800 mb-2">creato con passione da</h2>
+                <div className="text-xl font-bold text-slate-700 leading-tight mb-3">
+                    <div>Martina Russolillo</div>
+                    <div>Paolo Russolillo</div>
                 </div>
-                <h2 className="text-3xl font-extrabold text-slate-800 mb-2">Creato con Magia da</h2>
-                <p className="text-xl font-bold text-slate-700">
-                    Paolo Russolillo & Martina Russolillo
-                </p>
+                
+                {/* Sezione Contatti */}
+                <div className="mb-4">
+                     <p className="text-slate-600 text-sm">Per informazioni e contatti:</p>
+                     <a href="mailto:paolo@russolillo.com" className="font-semibold text-teal-600 hover:text-teal-700 transition-colors">
+                        paolo@russolillo.com
+                     </a>
+                </div>
                 
                 {/* Sezione Sponsor */}
-                <div className="mt-8 border-t pt-6 w-full max-w-md">
-                    <h3 className="text-lg font-bold text-slate-800 mb-3">💜 Sponsor Ufficiale</h3>
-                    <div className="bg-gradient-to-r from-pink-100 to-purple-100 rounded-lg p-4 mb-4">
+                <div className="mt-3 border-t pt-3 w-full max-w-md">
+                    <h3 className="text-lg font-bold text-slate-800 mb-2">💜 Sponsor Ufficiale</h3>
+                    <div className="bg-gradient-to-r from-pink-100 to-purple-100 rounded-lg p-3 mb-3">
                         <div className="flex items-center justify-center gap-2 mb-2">
                             <span className="text-2xl">👶</span>
                             <span className="text-xl font-bold text-purple-800">Spio Kids</span>
@@ -42,9 +40,9 @@ export const CreditsView: React.FC<CreditsViewProps> = ({ onClose }) => {
                 </div>
                 
                 {/* Sezione Ringraziamenti */}
-                <div className="mt-6 border-t pt-6 w-full max-w-md">
-                    <h3 className="text-lg font-bold text-slate-800 mb-3">🙏 Ringraziamenti Speciali</h3>
-                    <div className="bg-gradient-to-r from-blue-100 to-cyan-100 rounded-lg p-4 mb-4">
+                <div className="mt-1 border-t pt-3 w-full max-w-md">
+                    <h3 className="text-lg font-bold text-slate-800 mb-2">🙏 Ringraziamenti Speciali</h3>
+                    <div className="bg-gradient-to-r from-blue-100 to-cyan-100 rounded-lg p-3 mb-3">
                         <div className="flex items-center justify-center gap-2 mb-2">
                             <span className="text-2xl">🏫</span>
                             <span className="text-base font-bold text-blue-800 text-center">Scuola Massimo Troisi</span>
@@ -54,20 +52,16 @@ export const CreditsView: React.FC<CreditsViewProps> = ({ onClose }) => {
                     </div>
                 </div>
                 
-                {/* Sezione Contatti */}
-                <div className="mt-6 border-t pt-6 w-full max-w-sm">
-                     <p className="text-slate-600">Per informazioni e contatti:</p>
-                     <a href="mailto:paolo@russolillo.com" className="font-semibold text-teal-600 hover:text-teal-700 transition-colors">
-                        paolo@russolillo.com
-                     </a>
-                </div>
+
             </div>
-            <div className="py-4">
-                 <button
+            <div className="absolute top-4 left-4">
+                <button
                     onClick={onClose}
-                    className="px-8 py-3 bg-gradient-to-br from-teal-500 to-cyan-600 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5"
+                    className="p-2 text-slate-600 hover:text-slate-800 transition-colors"
                 >
-                    Chiudi
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
                 </button>
             </div>
         </div>
