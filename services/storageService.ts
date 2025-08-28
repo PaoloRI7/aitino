@@ -2,6 +2,7 @@
 import { supabase } from './supabaseClient';
 import type { StudySession, ProcessedPage } from '../types';
 import type { User } from '@supabase/supabase-js';
+import { incrementUserStars } from './starsService';
 
 // === Utils ===================================================================
 
@@ -25,25 +26,7 @@ const dataURLtoFile = (dataurl: string, filename: string): File => {
   return new File([u8arr], filename, { type: mime });
 };
 
-/** Restituisce il path relativo al bucket "pages" come "<userId>/<filename>" */
-const toBucketPath = (publicUrl: string, userId: string): string => {
-  const pathname = new URL(publicUrl).pathname;
-  // L'URL pubblico ha il formato: /storage/v1/object/public/pages/<userId>/<filename>
-  // Dobbiamo estrarre solo la parte <userId>/<filename>
-  const pathParts = pathname.split('/');
-  const pagesIndex = pathParts.indexOf('pages');
-  
-  if (pagesIndex === -1 || pagesIndex + 2 >= pathParts.length) {
-    throw new Error(`Formato URL non valido: ${publicUrl}`);
-  }
-  
-  const userIdFromPath = pathParts[pagesIndex + 1];
-  const filename = decodeURIComponent(pathParts[pagesIndex + 2]);
-  const bucketPath = `${userIdFromPath}/${filename}`;
-  
-  console.log('🔍 toBucketPath DEBUG:', { publicUrl, userId, pathname, pathParts, pagesIndex, userIdFromPath, filename, bucketPath });
-  return bucketPath;
-};
+
 
 /** Restituisce il path relativo al bucket "audio" come "<userId>/<filename>" */
 const toAudioBucketPath = (publicUrl: string): string => {
@@ -61,7 +44,7 @@ const toAudioBucketPath = (publicUrl: string): string => {
   const filename = decodeURIComponent(pathParts[audioIndex + 2]);
   const bucketPath = `${userIdFromPath}/${filename}`;
   
-  console.log('🔍 toAudioBucketPath DEBUG:', { publicUrl, pathname, pathParts, audioIndex, userIdFromPath, filename, bucketPath });
+
   return bucketPath;
 };
 
@@ -196,6 +179,16 @@ export const saveSession = async (
       console.error("Errore durante il salvataggio della sessione:", error);
       throw error;
     }
+
+    // Incrementa le stelle dell'utente per la nuova sessione salvata
+    try {
+      await incrementUserStars(1);
+      console.log('[StorageService] Stella aggiunta per nuova sessione salvata');
+    } catch (starError) {
+      console.warn('[StorageService] Errore nell\'incremento delle stelle:', starError);
+      // Non bloccare il salvataggio della sessione per errori nelle stelle
+    }
+
     return data as unknown as StudySession;
   }
 };
@@ -255,7 +248,7 @@ export const deleteSession = async (sessionId: string, user: User): Promise<void
   if (!supabase) throw supabaseNotConfiguredError();
   if (!user?.id) throw new Error('Utente non autenticato');
 
-  console.log('deleteSession chiamata con:', { sessionId, userId: user.id });
+
 
   // 1) Recupera la riga con le pagine e il contenuto (rispetta RLS)
   const { data: row, error: fetchErr } = await supabase
@@ -289,7 +282,7 @@ export const deleteSession = async (sessionId: string, user: User): Promise<void
     try {
       // Estrai il path dell'audio dall'URL pubblico
       const audioPath = toAudioBucketPath(content.audioUrl);
-      console.log('🔍 AUDIO PATH TO DELETE:', audioPath);
+
       const { error: audioErr } = await supabase.storage.from('audio').remove([audioPath]);
       
       if (audioErr) {
@@ -302,24 +295,5 @@ export const deleteSession = async (sessionId: string, user: User): Promise<void
     }
   }
 
-  // 4) Elimina le immagini dallo Storage (se presenti)
-  const pages = Array.isArray(row.pages) ? (row.pages as { publicUrl: string }[]) : [];
-  console.log('🔍 PAGES DEBUG:', pages);
-  
-  if (pages.length > 0) {
-    const filePaths = pages.map((p) => toBucketPath(p.publicUrl, user.id)); // "<userId>/<filename>"
-    console.log('🔍 FILE PATHS TO DELETE:', filePaths);
-
-    const { data: removeData, error: storageErr } = await supabase.storage.from('pages').remove(filePaths);
-    console.log('🔍 STORAGE REMOVE RESULT:', { data: removeData, error: storageErr });
-    
-    if (storageErr) {
-      // Non blocchiamo: la sessione è già eliminata dal DB
-      console.error("❌ Errore nell'eliminazione delle immagini associate:", storageErr);
-    } else {
-      console.log('✅ Comando di eliminazione eseguito senza errori');
-    }
-  } else {
-    console.log('ℹ️ Nessuna immagine da eliminare per questa sessione');
-  }
+  console.log('✅ Sessione eliminata con successo dal database');
 };

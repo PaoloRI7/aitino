@@ -379,11 +379,11 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
             
             let shareText = '';
             if (percentage >= 90) {
-                shareText = `Maestro Stratega! 🧠 Ho totalizzato un punteggio di ${firstAttemptScore} su ${quiz.length} su AiTino! Chi può battermi? 😎 #AiTino #QuizMaster`;
+                shareText = `Maestro Stratega! 🧠 Ho totalizzato un punteggio di ${firstAttemptScore} su ${quiz.length} su AiTino! Chi può battermi? 😎`;
             } else if (percentage >= 75) {
-                shareText = `Punteggio stellare! ✨ Ho ottenuto ${firstAttemptScore} su ${quiz.length} su AiTino! La conoscenza è potere! 💪 #AiTino #Studying`;
+                shareText = `Punteggio stellare! ✨ Ho ottenuto ${firstAttemptScore} su ${quiz.length} su AiTino! La conoscenza è potere! 💪`;
             } else {
-                shareText = `Niente male! Ho raggiunto ${firstAttemptScore} su ${quiz.length} su AiTino. Prossima volta punto al massimo! 🚀 #AiTino #KeepLearning`;
+                shareText = `Niente male! Ho raggiunto ${firstAttemptScore} su ${quiz.length} su AiTino. Prossima volta punto al massimo! 🚀`;
             }
 
             if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {

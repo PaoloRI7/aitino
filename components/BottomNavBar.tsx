@@ -31,13 +31,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({ activeTab, setActive
             return (
                 <button
                 key={id}
-                onClick={() => {
-                  setActiveTab(id);
-                  // Scroll to top when changing tabs with a small delay
-                  setTimeout(() => {
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }, 100);
-                }}
+                onClick={() => setActiveTab(id)}
                 disabled={isDisabled}
                 className={`flex flex-col items-center justify-center gap-1 w-20 h-full transition-colors duration-200 outline-none rounded-lg relative ${
                     activeTab === id && !isDisabled

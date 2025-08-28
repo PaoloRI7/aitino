@@ -128,6 +128,7 @@ class VoiceService {
   private audioCache = new Map<string, string>(); // Cache per gli URL audio pre-generati
   private apiUnavailable = false; // Flag per tracciare se l'API esterna è non disponibile
   private generatingAudio = new Set<string>(); // Set per tracciare gli audio in fase di generazione
+  private audioReadyCallbacks = new Map<string, ((audioUrl: string | null) => void)[]>(); // Callbacks per notificare quando l'audio è pronto
 
   constructor() {
     // Usa sempre /api/voice - in sviluppo proxy Vite, in produzione proxy nginx
@@ -273,6 +274,44 @@ class VoiceService {
   }
 
   /**
+   * Registra un callback da chiamare quando l'audio è pronto
+   * @param text Il testo per cui registrare il callback
+   * @param callback La funzione da chiamare quando l'audio è pronto
+   */
+  onAudioReady(text: string, callback: (audioUrl: string | null) => void): void {
+    const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
+    const cacheKey = this.getCacheKey(cleanText);
+    
+    if (!this.audioReadyCallbacks.has(cacheKey)) {
+      this.audioReadyCallbacks.set(cacheKey, []);
+    }
+    this.audioReadyCallbacks.get(cacheKey)!.push(callback);
+  }
+
+  /**
+   * Notifica tutti i callback registrati per un testo
+   * @param text Il testo per cui notificare
+   * @param audioUrl L'URL dell'audio generato o null
+   */
+  private notifyAudioReady(text: string, audioUrl: string | null): void {
+    const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
+    const cacheKey = this.getCacheKey(cleanText);
+    
+    const callbacks = this.audioReadyCallbacks.get(cacheKey);
+    if (callbacks) {
+      callbacks.forEach(callback => {
+        try {
+          callback(audioUrl);
+        } catch (error) {
+          console.error('[VoiceService] Errore nel callback audioReady:', error);
+        }
+      });
+      // Pulisci i callback dopo averli chiamati
+      this.audioReadyCallbacks.delete(cacheKey);
+    }
+  }
+
+  /**
    * Genera un URL oggetto per riprodurre l'audio
    * @param text Il testo da convertire in audio
    * @returns Promise<string | null> URL dell'audio generato o null se non disponibile
@@ -307,20 +346,24 @@ class VoiceService {
       console.log('[VoiceService] Generazione nuovo audio...');
       const audioBlob = await this.synthesizeText(cleanText);
       
+      let audioUrl: string | null = null;
+      
       // Se l'API non è disponibile, restituisci null
       if (!audioBlob) {
         console.log('[VoiceService] Nessun audio disponibile');
-        return null;
+      } else {
+        // Se è stato usato il fallback del browser (WAV generato localmente), gestiscilo normalmente
+        // Il blob WAV generato dal browser può essere salvato e riprodotto normalmente
+        
+        // Altrimenti crea un URL oggetto normale per l'audio dell'API esterna
+        audioUrl = URL.createObjectURL(audioBlob);
+        
+        // Salva in cache
+        this.audioCache.set(cacheKey, audioUrl);
       }
       
-      // Se è stato usato il fallback del browser (WAV generato localmente), gestiscilo normalmente
-      // Il blob WAV generato dal browser può essere salvato e riprodotto normalmente
-      
-      // Altrimenti crea un URL oggetto normale per l'audio dell'API esterna
-      const audioUrl = URL.createObjectURL(audioBlob);
-      
-      // Salva in cache
-      this.audioCache.set(cacheKey, audioUrl);
+      // Notifica immediatamente tutti i callback registrati
+      this.notifyAudioReady(cleanText, audioUrl);
       
       return audioUrl;
     } finally {

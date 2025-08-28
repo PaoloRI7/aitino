@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { PlayIcon, PauseIcon } from './IconComponents';
 import { voiceService } from '../services/voiceService';
 
@@ -25,6 +25,21 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
   
   // Controlla se l'audio è in fase di pre-generazione
   const isPreGenerating = voiceService.isAudioGenerating(text);
+  
+  // Effetto per registrare il callback quando l'audio è pronto
+  useEffect(() => {
+    // Se l'audio non è già disponibile e non abbiamo un URL salvato, registra il callback
+    if (!audioUrl && !voiceService.isAudioCached(text)) {
+      const handleAudioReady = (generatedAudioUrl: string | null) => {
+        console.log('[AudioPlayer] Audio pronto tramite callback:', !!generatedAudioUrl);
+        // Resetta immediatamente gli stati di loading quando l'audio è pronto
+        setIsLoading(false);
+        setIsGeneratingAudio(false);
+      };
+      
+      voiceService.onAudioReady(text, handleAudioReady);
+    }
+  }, [text, audioUrl]);
 
   const cleanUp = useCallback(() => {
     if (audioRef.current) {

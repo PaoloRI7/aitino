@@ -28,6 +28,8 @@ import { AuthRequiredModal } from './components/AuthRequiredModal';
 import { useAuth } from './components/AuthContext';
 import { AuthView } from './components/AuthView';
 import { translateSupabaseError } from './utils/errorTranslations';
+import { useUserStars } from './services/starsService';
+import { voiceService } from './services/voiceService';
 import { 
   saveCurrentSession, 
   loadCurrentSession, 
@@ -51,6 +53,7 @@ const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 export default function App() {
   const { user, signOut, error, loading } = useAuth();
+  const { stars, loading: starsLoading, refreshStars } = useUserStars();
   const [mainView, setMainView] = useState<MainView>('upload'); // 'splash' disabilitata temporaneamente
   const [previousMainView, setPreviousMainView] = useState<MainView>('upload');
   const [activeTab, setActiveTab] = useState<ActiveTab>('summary');
@@ -78,6 +81,11 @@ export default function App() {
   const [logoutFeedback, setLogoutFeedback] = useState(false);
   const [sessionRecovered, setSessionRecovered] = useState(false);
   const [showRecoveryMessage, setShowRecoveryMessage] = useState(false);
+  const [showAudioWaitMessage, setShowAudioWaitMessage] = useState(false);
+  
+  // Stati per il bottone di salvataggio
+  const [isAudioReady, setIsAudioReady] = useState(false);
+  const [isAudioGenerating, setIsAudioGenerating] = useState(false);
 
   const [confirmation, setConfirmation] = useState<{
     title: string;
@@ -183,6 +191,24 @@ export default function App() {
     return removeWarning;
   }, [processedPages, studyContent, chatHistory]);
 
+  // Gestione stato audio per il bottone di salvataggio
+  useEffect(() => {
+    if (studyContent) {
+      const summaryText = studyContent.summary || '';
+      setIsAudioReady(studyContent.audioUrl || voiceService.isAudioCached(summaryText));
+      setIsAudioGenerating(voiceService.isAudioGenerating(summaryText));
+      
+      if (!studyContent.audioUrl && !voiceService.isAudioCached(summaryText)) {
+        const handleAudioReady = (audioUrl: string | null) => {
+          setIsAudioReady(!!audioUrl);
+          setIsAudioGenerating(false);
+        };
+        
+        voiceService.onAudioReady(summaryText, handleAudioReady);
+      }
+    }
+  }, [studyContent]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
         if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -213,6 +239,25 @@ export default function App() {
     // Track page navigation
     analytics.trackPageView(`AiTino - ${view.charAt(0).toUpperCase() + view.slice(1)}`, window.location.href);
   }, [mainView]);
+
+  const handleTabChange = useCallback((tab: ActiveTab) => {
+    setActiveTab(tab);
+    
+    // Track tab navigation as virtual page view
+    const tabNames = {
+      'summary': 'Riassunto',
+      'flashcards': 'Flashcards', 
+      'quiz': 'Quiz',
+      'qa': 'Domande e Risposte'
+    };
+    
+    analytics.trackPageView(`AiTino - Studying - ${tabNames[tab]}`, `${window.location.href}#${tab}`);
+    
+    // Scroll to top when changing tabs with a small delay
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
+  }, []);
 
   const goBack = useCallback(() => {
     // Prevent going back to splash screen
@@ -470,6 +515,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                   };
                   const savedSession = await saveSessionToStorage(user, session);
                   setCurrentSessionId(savedSession.id);
+                  // Aggiorna le stelle dopo aver salvato una nuova sessione
+                  await refreshStars();
                   setIsLoading(false);
                   resolve();
               },
@@ -583,6 +630,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         };
           const savedSession = await saveSessionToStorage(user, session);
           setCurrentSessionId(savedSession.id);
+          // Aggiorna le stelle dopo aver salvato una nuova sessione
+          await refreshStars();
           
           // Ora procedi con la condivisione
           await shareSessionAfterSave(savedSession.id, title);
@@ -662,6 +711,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                         content: studyContent!,
                     };
                     await saveSessionToStorage(user, session);
+                    // Aggiorna le stelle dopo aver salvato una nuova sessione
+                    await refreshStars();
                     resetStateAndGoToUpload();
                 } catch (e) {
                     setLocalError("Impossibile salvare la sessione. Riprova.");
@@ -760,10 +811,10 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
   const renderUploadView = () => (
     <>
       <div className="text-center">
-        <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-2">Che la magia dello studio abbia inizio! ✨</h2>
-        <p className="text-slate-600 max-w-2xl mx-auto mb-8">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
+        <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-1">Che la magia dello studio abbia inizio!</h2>
+        <p className="text-slate-600 max-w-2xl mx-auto mb-6">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
       </div>
-      <div className="mb-8"><PageGallery pages={processedPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
+      <div className="mb-6"><PageGallery pages={processedPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
       
       {processedPages.length > 0 && (
         <div className="text-center">
@@ -838,7 +889,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                     <Header 
                         onUserClick={handleMenuClick}
                         isLoggedIn={!!user}
-                        userPoints={0} // TODO: implementare sistema punti
+                        userPoints={user ? stars : 0}
                         onLoginClick={() => setAuthView('login')}
                         onRegisterClick={() => setAuthView('register')}
                     />
@@ -867,9 +918,18 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                             <div className="flex gap-2">
                                 {mainView === 'studying' && studyContent && (
                                     <button
-                                    onClick={handleSaveSession}
-                                    className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
-                                    aria-label="Salva Sessione"
+                                    onClick={!isAudioReady || isAudioGenerating ? (e) => {
+                                        e.preventDefault();
+                                        setShowAudioWaitMessage(true);
+                                        setTimeout(() => setShowAudioWaitMessage(false), 3000);
+                                    } : handleSaveSession}
+                                    className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full shadow-md transition-all transform ${
+                                        (isAudioReady && !isAudioGenerating)
+                                        ? 'bg-teal-500 hover:bg-teal-600 text-white hover:shadow-lg hover:scale-105'
+                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                    }`}
+                                    aria-label={(isAudioReady && !isAudioGenerating) ? "Salva Sessione" : "Attendi l'audio per salvare"}
+                                    title={(isAudioReady && !isAudioGenerating) ? "Salva Sessione" : "Attendi l'audio per salvare"}
                                     >
                                     <SaveIcon className="w-5 h-5"/>
                                     <span>Salva Sessione</span>
@@ -887,9 +947,18 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                             {mainView === 'studying' && studyContent && (
                                 <div className="w-full sm:w-auto flex justify-end">
                                     <button
-                                    onClick={handleShareSession}
-                                    className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105 border-2 border-teal-400 hover:border-teal-500 w-full sm:w-auto"
-                                    aria-label="Condividi Sessione"
+                                    onClick={!isAudioReady || isAudioGenerating ? (e) => {
+                                        e.preventDefault();
+                                        setShowAudioWaitMessage(true);
+                                        setTimeout(() => setShowAudioWaitMessage(false), 3000);
+                                    } : handleShareSession}
+                                    className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full shadow-md transition-all transform w-full sm:w-auto ${
+                                        (isAudioReady && !isAudioGenerating)
+                                        ? 'bg-white/80 backdrop-blur-sm text-slate-700 hover:bg-white hover:shadow-lg hover:scale-105 border-2 border-teal-400 hover:border-teal-500'
+                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed border-2 border-gray-300'
+                                    }`}
+                                    aria-label={(isAudioReady && !isAudioGenerating) ? "Condividi Sessione" : "Attendi l'audio per condividere"}
+                                    title={(isAudioReady && !isAudioGenerating) ? "Condividi Sessione" : "Attendi l'audio per condividere"}
                                     >
                                     <span>👥</span>
                                     <span className="font-semibold">Aiuta un amico a studiare</span>
@@ -928,7 +997,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                         <div className="relative z-20">
                             <BottomNavBar 
                                 activeTab={activeTab}
-                                setActiveTab={setActiveTab}
+                                setActiveTab={handleTabChange}
                                 isStudyView={mainView === 'studying'}
                             />
                         </div>
@@ -1000,6 +1069,16 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             <span className="font-medium">Sessione recuperata automaticamente! 🎉</span>
+          </div>
+        </div>
+      )}
+      {showAudioWaitMessage && (
+        <div className="fixed top-4 right-4 z-[110] bg-orange-500 text-white px-6 py-3 rounded-lg shadow-lg animate-fade-in-fast">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+            </svg>
+            <span className="font-medium">Attendi che l'audio sia pronto! 🎵</span>
           </div>
         </div>
       )}

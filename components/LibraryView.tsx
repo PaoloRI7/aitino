@@ -242,12 +242,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {/* Prima riga: Titolo */}
                 <div className="mb-3">
                   {editingSession === session.id ? (
-                    <div className="flex items-center gap-2">
+                    <div className="space-y-2">
                       <input
                         type="text"
                         value={newTitle}
                         onChange={(e) => setNewTitle(e.target.value)}
-                        className="font-bold text-lg text-slate-800 bg-white border border-slate-300 rounded px-2 py-1 flex-1"
+                        className="font-bold text-lg text-slate-800 bg-white border border-slate-300 rounded px-2 py-1 w-full"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             handleSaveTitle(session.id);
@@ -257,18 +257,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         }}
                         autoFocus
                       />
-                      <button
-                        onClick={() => handleSaveTitle(session.id)}
-                        className="px-2 py-1 text-xs bg-green-500 text-white rounded hover:bg-green-600 shrink-0"
-                      >
-                        Salva
-                      </button>
-                      <button
-                        onClick={handleCancelEdit}
-                        className="px-2 py-1 text-xs bg-gray-500 text-white rounded hover:bg-gray-600 shrink-0"
-                      >
-                        Annulla
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleSaveTitle(session.id)}
+                          className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600 shrink-0"
+                        >
+                          Salva
+                        </button>
+                        <button
+                          onClick={handleCancelEdit}
+                          className="px-3 py-1 text-sm bg-gray-500 text-white rounded hover:bg-gray-600 shrink-0"
+                        >
+                          Annulla
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <h4 className="font-bold text-lg text-slate-800 break-words">{session.title}</h4>
