@@ -33,6 +33,13 @@ server {
     proxy_send_timeout 300s;
   }
 
+  # --- Servizio file statici con cache headers appropriati
+  location ~* \.(svg|png|jpg|jpeg|gif|ico|css|js)$ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    try_files $uri =404;
+  }
+
   # --- Catch-all per SPA
   location / {
     try_files $uri $uri/ /index.html;
@@ -47,6 +54,7 @@ server {
     application/javascript                js;
     application/json                      json;
     application/xml+rss                   rss;
+    image/svg+xml                         svg svgz;
   }
 
   # Security headers (ok tenerli)
