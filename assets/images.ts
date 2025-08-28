@@ -2,9 +2,9 @@
 // Usando percorsi diretti dalla directory public, Vite può servire correttamente le immagini
 
 const logoAitino = '/media/logo_aitino.png';
-const aitinoLibro = '/media/aitino_libro.svg';
-const aitinoBackchetta = '/media/aitino_bacchetta.svg';
-const dinoAitino = '/media/dino_aitino.svg';
+const aitinoLibro = '/media/aitino_libro.png';
+const aitinoBackchetta = '/media/aitino_bacchetta.png';
+const dinoAitino = '/media/dino_aitino.png';
 
 export {
   logoAitino,
