@@ -1,10 +1,10 @@
 // Centralizzazione degli import delle immagini SVG per evitare problemi in produzione
-// Usando import invece di percorsi diretti, Vite può processare correttamente le immagini
+// Usando percorsi diretti dalla directory public, Vite può servire correttamente le immagini
 
-import logoAitino from '../public/media/logo_aitino.svg';
-import aitinoLibro from '../public/media/aitino_libro.svg';
-import aitinoBackchetta from '../public/media/aitino_bacchetta.svg';
-import dinoAitino from '../public/media/dino_aitino.svg';
+const logoAitino = '/media/logo_aitino.svg';
+const aitinoLibro = '/media/aitino_libro.svg';
+const aitinoBackchetta = '/media/aitino_bacchetta.svg';
+const dinoAitino = '/media/dino_aitino.svg';
 
 export {
   logoAitino,

@@ -45,6 +45,26 @@ const toBucketPath = (publicUrl: string, userId: string): string => {
   return bucketPath;
 };
 
+/** Restituisce il path relativo al bucket "audio" come "<userId>/<filename>" */
+const toAudioBucketPath = (publicUrl: string): string => {
+  const pathname = new URL(publicUrl).pathname;
+  // L'URL pubblico ha il formato: /storage/v1/object/public/audio/<userId>/<filename>
+  // Dobbiamo estrarre solo la parte <userId>/<filename>
+  const pathParts = pathname.split('/');
+  const audioIndex = pathParts.indexOf('audio');
+  
+  if (audioIndex === -1 || audioIndex + 2 >= pathParts.length) {
+    throw new Error(`Formato URL audio non valido: ${publicUrl}`);
+  }
+  
+  const userIdFromPath = pathParts[audioIndex + 1];
+  const filename = decodeURIComponent(pathParts[audioIndex + 2]);
+  const bucketPath = `${userIdFromPath}/${filename}`;
+  
+  console.log('🔍 toAudioBucketPath DEBUG:', { publicUrl, pathname, pathParts, audioIndex, userIdFromPath, filename, bucketPath });
+  return bucketPath;
+};
+
 // === Storage: upload immagine pagina ========================================
 
 export const uploadPageImage = async (user: User, page: ProcessedPage): Promise<string> => {
@@ -63,6 +83,27 @@ export const uploadPageImage = async (user: User, page: ProcessedPage): Promise<
   return data.publicUrl;
 };
 
+// === Storage: upload audio riassunto =======================================
+
+export const uploadSummaryAudio = async (user: User, audioBlob: Blob, sessionId: string): Promise<string> => {
+  if (!supabase) throw supabaseNotConfiguredError();
+
+  const fileName = `summary_${sessionId}_${Date.now()}.mp3`;
+  const filePath = `${user.id}/${fileName}`; // audio/<userId>/<filename>
+
+  const { error } = await supabase.storage.from('audio').upload(filePath, audioBlob, {
+    contentType: 'audio/mpeg'
+  });
+  
+  if (error) {
+    console.error("Errore durante il caricamento dell'audio:", error);
+    throw error;
+  }
+
+  const { data } = supabase.storage.from('audio').getPublicUrl(filePath);
+  return data.publicUrl;
+};
+
 // === Sessioni: create / update ==============================================
 
 export const saveSession = async (
@@ -74,8 +115,34 @@ export const saveSession = async (
 ): Promise<StudySession> => {
   if (!supabase) throw supabaseNotConfiguredError();
 
-  // Persistiamo solo l'URL pubblico delle pagine
+  // Persistiamo solo l'URL pubblico delle pagine (mantenuto per compatibilità)
   const pagesToSave = session.pages.map((p) => ({ publicUrl: p.publicUrl! }));
+
+  // Genera e carica l'audio del riassunto se non è già presente
+  let updatedContent = { ...session.content };
+  if (session.content.summary && !session.content.audioUrl) {
+    try {
+      // Importa il voiceService dinamicamente per evitare dipendenze circolari
+      const { voiceService } = await import('./voiceService');
+      
+      // Usa getCachedAudioBlob per evitare chiamate API non necessarie
+      console.log('[StorageService] Controllo cache audio per il riassunto...');
+      const audioBlob = await voiceService.getCachedAudioBlob(session.content.summary);
+      
+      if (audioBlob && audioBlob.type !== 'text/plain') {
+        // Solo se abbiamo un vero blob audio (non il fallback del browser)
+        const sessionIdForAudio = session.id || `temp_${Date.now()}`;
+        const audioUrl = await uploadSummaryAudio(user, audioBlob, sessionIdForAudio);
+        updatedContent.audioUrl = audioUrl;
+        console.log('[StorageService] Audio del riassunto salvato:', audioUrl);
+      } else {
+        console.log('[StorageService] Audio generato con sintesi browser, non salvato su storage');
+      }
+    } catch (error) {
+      console.warn('[StorageService] Impossibile generare/salvare audio del riassunto:', error);
+      // Continua comunque con il salvataggio della sessione
+    }
+  }
 
   if (session.id) {
     // UPDATE (RLS: auth.uid() = user_id)
@@ -83,7 +150,7 @@ export const saveSession = async (
       .from('study_sessions')
       .update({
         title: session.title,
-        content: session.content,
+        content: updatedContent,
         pages: pagesToSave,
         is_public: session.is_public || false,
       })
@@ -98,12 +165,26 @@ export const saveSession = async (
     }
     return data as unknown as StudySession;
   } else {
-    // INSERT
+    // INSERT - Controlla prima il limite di 5 sessioni per utente
+    const { count, error: countError } = await supabase
+      .from('study_sessions')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', user.id);
+
+    if (countError) {
+      console.error('Errore nel conteggio delle sessioni:', countError);
+      throw countError;
+    }
+
+    if (count !== null && count >= 5) {
+      throw new Error('Hai raggiunto il limite massimo di 5 sessioni salvate. Elimina una sessione esistente per salvarne una nuova.');
+    }
+
     const { data, error } = await supabase
       .from('study_sessions')
       .insert({
         title: session.title,
-        content: session.content,
+        content: updatedContent,
         pages: pagesToSave,
         user_id: user.id,
         is_public: session.is_public || false,
@@ -143,10 +224,12 @@ export const getSessions = async (user: User): Promise<StudySession[]> => {
 export const getSessionById = async (sessionId: string): Promise<StudySession | null> => {
   if (!supabase) throw supabaseNotConfiguredError();
 
+  // Cerca prima tra le sessioni pubbliche (accessibili a tutti)
   const { data, error } = await supabase
     .from('study_sessions')
     .select('*')
     .eq('id', sessionId)
+    .eq('is_public', true)
     .single();
 
   if (error) {
@@ -174,10 +257,10 @@ export const deleteSession = async (sessionId: string, user: User): Promise<void
 
   console.log('deleteSession chiamata con:', { sessionId, userId: user.id });
 
-  // 1) Recupera la riga con le pagine (rispetta RLS)
+  // 1) Recupera la riga con le pagine e il contenuto (rispetta RLS)
   const { data: row, error: fetchErr } = await supabase
     .from('study_sessions')
-    .select('pages, user_id')
+    .select('pages, content, user_id')
     .eq('id', sessionId)
     .eq('user_id', user.id)
     .single();
@@ -200,7 +283,26 @@ export const deleteSession = async (sessionId: string, user: User): Promise<void
     throw delErr;
   }
 
-  // 3) Elimina le immagini dallo Storage (se presenti)
+  // 3) Elimina l'audio del riassunto dallo Storage (se presente)
+  const content = row.content as { audioUrl?: string } | null;
+  if (content?.audioUrl) {
+    try {
+      // Estrai il path dell'audio dall'URL pubblico
+      const audioPath = toAudioBucketPath(content.audioUrl);
+      console.log('🔍 AUDIO PATH TO DELETE:', audioPath);
+      const { error: audioErr } = await supabase.storage.from('audio').remove([audioPath]);
+      
+      if (audioErr) {
+        console.error("❌ Errore nell'eliminazione dell'audio associato:", audioErr);
+      } else {
+        console.log('✅ Audio del riassunto eliminato con successo');
+      }
+    } catch (error) {
+      console.error("❌ Errore durante l'eliminazione dell'audio:", error);
+    }
+  }
+
+  // 4) Elimina le immagini dallo Storage (se presenti)
   const pages = Array.isArray(row.pages) ? (row.pages as { publicUrl: string }[]) : [];
   console.log('🔍 PAGES DEBUG:', pages);
   

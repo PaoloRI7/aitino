@@ -227,7 +227,20 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
             }
         }
         
-        // Audio generation removed - no longer needed
+        // Pre-genera l'audio del riassunto in background per migliorare l'esperienza utente
+        if (content.summary) {
+            try {
+                // Importa il voiceService dinamicamente per evitare dipendenze circolari
+                const { voiceService } = await import('./voiceService');
+                // Avvia la pre-generazione in background senza aspettare il risultato
+                voiceService.generateAudioUrl(content.summary).catch(error => {
+                    console.warn('[Mistral generateStudyAids] Errore nella pre-generazione audio:', error);
+                });
+                console.log('[Mistral generateStudyAids] Pre-generazione audio avviata in background');
+            } catch (error) {
+                console.warn('[Mistral generateStudyAids] Impossibile avviare pre-generazione audio:', error);
+            }
+        }
         
         return { 
             fullText: content.fullText, 
@@ -286,7 +299,20 @@ export async function continueChatStream(message: string) {
                 // A fine stream, aggiungiamo la risposta completa alla cronologia per la chiamata successiva
                 chatHistory.push({ role: 'model', text: completeMessage });
                 
-                // Audio generation removed - no longer needed
+                // Pre-genera l'audio della risposta in background per migliorare l'esperienza utente
+                if (completeMessage.trim()) {
+                    try {
+                        // Importa il voiceService dinamicamente per evitare dipendenze circolari
+                        const { voiceService } = await import('./voiceService');
+                        // Avvia la pre-generazione in background senza aspettare il risultato
+                        voiceService.generateAudioUrl(completeMessage).catch(error => {
+                            console.warn('[Mistral continueChatStream] Errore nella pre-generazione audio:', error);
+                        });
+                        console.log('[Mistral continueChatStream] Pre-generazione audio avviata in background');
+                    } catch (error) {
+                        console.warn('[Mistral continueChatStream] Impossibile avviare pre-generazione audio:', error);
+                    }
+                }
                 
                 if (attempt > 1) {
                     console.log(`[Mistral continueChatStream] ✅ Successo al tentativo ${attempt}`);

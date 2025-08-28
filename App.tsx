@@ -18,12 +18,13 @@ import { CornerSelector } from './components/CornerSelector';
 import { AnimatedBackground } from './components/AnimatedBackground';
 import { resizeImage } from './services/imageResizer';
 import { LibraryView } from './components/LibraryView';
-import { saveSession, getSessions, uploadPageImage, getSessionById } from './services/storageService';
+import { saveSession as saveSessionToStorage, getSessions, uploadPageImage, getSessionById } from './services/storageService';
 import { UserMenu } from './components/UserMenu';
 import { CreditsView } from './components/CreditsView';
 import { BottomNavBar, ActiveTab } from './components/BottomNavBar';
 import { ConfirmationModal } from './components/ConfirmationModal';
 import { PromptModal } from './components/PromptModal';
+import { AuthRequiredModal } from './components/AuthRequiredModal';
 import { useAuth } from './components/AuthContext';
 import { AuthView } from './components/AuthView';
 import { translateSupabaseError } from './utils/errorTranslations';
@@ -95,6 +96,8 @@ export default function App() {
     onConfirm: (value: string) => void;
     onCancel: () => void;
   } | null>(null);
+
+  const [showAuthRequiredModal, setShowAuthRequiredModal] = useState(false);
 
 
   useEffect(() => {
@@ -445,22 +448,6 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
     }
 
     setIsLoading(true);
-    let pagesWithPublicUrl: ProcessedPage[];
-    try {
-        pagesWithPublicUrl = await Promise.all(
-            processedPages.map(async (page) => {
-                if (page.publicUrl) return page;
-                const publicUrl = await uploadPageImage(user, page);
-                return { ...page, publicUrl };
-            })
-        );
-        setProcessedPages(pagesWithPublicUrl);
-    } catch (e) {
-        console.error('Failed to upload images', e);
-        setLocalError("Impossibile caricare le immagini della sessione: " + translateSupabaseError((e as Error).message));
-        setIsLoading(false);
-        return;
-    }
   
     return new Promise(async (resolve) => {
       if (!currentSessionId) {
@@ -478,7 +465,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
   
                   const session = {
                       title,
-                      pages: pagesWithPublicUrl,
+                      pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
                       content: studyContent,
                   };
                   const savedSession = await saveSessionToStorage(user, session);
@@ -493,6 +480,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
               }
           });
       } else {
+          // Per sessioni esistenti, aggiorna direttamente senza chiedere il titolo
           try {
             const sessions = await getSessions(user);
             const currentSessionData = sessions.find(s => s.id === currentSessionId);
@@ -500,10 +488,20 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
             const session = {
               id: currentSessionId,
               title: currentSessionData?.title || 'Sessione Aggiornata',
-              pages: pagesWithPublicUrl,
+              pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
               content: studyContent,
             };
             await saveSessionToStorage(user, session);
+            
+            // Feedback di successo
+            setConfirmation({
+              title: "Sessione Aggiornata",
+              message: "La tua sessione è stata aggiornata con successo!",
+              confirmText: "OK",
+              onConfirm: () => setConfirmation(null),
+              onCancel: () => setConfirmation(null)
+            });
+            
             setIsLoading(false);
             resolve();
           } catch(e) {
@@ -518,37 +516,102 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
   }, [studyContent, processedPages, currentSessionId, user]);
 
   const handleShareSession = async () => {
-    // Se l'utente non è loggato, chiedi di fare login
+    // Se l'utente non è loggato, mostra la modale di autenticazione
     if (!user) {
-      alert('Per condividere una sessione devi prima effettuare il login. Clicca su "Accedi" nel menu utente.');
+      setShowAuthRequiredModal(true);
       return;
     }
 
-    // Se la sessione non è salvata, chiedi di salvarla
+    // Se la sessione non è salvata, salvala automaticamente prima di condividere
     if (!currentSessionId) {
-      alert('Per condividere questa sessione devi prima salvarla. Vai nella Libreria e salva la sessione corrente.');
+      await handleAutoSaveBeforeShare();
       return;
     }
 
     try {
       // Prima di condividere, imposta la sessione come pubblica
       if (studyContent) {
-        await saveSession(user, {
+        await saveSessionToStorage(user, {
           id: currentSessionId,
           title: studyContent.title || 'Sessione di Studio',
           content: studyContent,
-          pages: processedPages.map(p => ({ 
-            id: '', 
-            processedUrl: '', 
-            base64: '', 
-            publicUrl: p.publicUrl 
-          })),
+          pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
           is_public: true
         });
       }
 
       const shareUrl = `${window.location.origin}${window.location.pathname}?session=${currentSessionId}`;
       const sessionTitle = studyContent?.title || 'Sessione di Studio';
+      
+      // Testo coinvolgente e giocoso per la condivisione
+      const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
+
+      if (navigator.share) {
+        await navigator.share({
+          title: `${sessionTitle} - AiTino`,
+          text: shareText,
+          url: shareUrl
+        });
+      } else {
+        // Fallback: copia negli appunti
+        await navigator.clipboard.writeText(shareText);
+        alert('Messaggio copiato negli appunti! Incollalo e condividilo con i tuoi amici per aiutarli a studiare meglio! 🎉');
+      }
+    } catch (error) {
+      console.error('Errore durante la condivisione:', error);
+      alert('Errore durante la condivisione della sessione.');
+    }
+  };
+
+  const handleAutoSaveBeforeShare = async () => {
+    if (!studyContent || !user) return;
+    
+    setPrompt({
+      title: "Salva e Condividi",
+      message: "Per condividere questa sessione devi prima salvarla. Inserisci un titolo:",
+      confirmText: "Salva e Condividi",
+      onConfirm: async (title) => {
+        setPrompt(null);
+        if (!title.trim()) return;
+        
+        setIsLoading(true);
+        try {
+          const session = {
+          title,
+          pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
+          content: studyContent,
+        };
+          const savedSession = await saveSessionToStorage(user, session);
+          setCurrentSessionId(savedSession.id);
+          
+          // Ora procedi con la condivisione
+          await shareSessionAfterSave(savedSession.id, title);
+        } catch (e) {
+          setLocalError("Impossibile salvare la sessione. Riprova.");
+        } finally {
+          setIsLoading(false);
+        }
+      },
+      onCancel: () => {
+        setPrompt(null);
+      }
+    });
+  };
+
+  const shareSessionAfterSave = async (sessionId: string, sessionTitle: string) => {
+    try {
+      // Prima di condividere, imposta la sessione come pubblica
+      if (studyContent) {
+        await saveSessionToStorage(user!, {
+          id: sessionId,
+          title: sessionTitle,
+          content: studyContent,
+          pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
+          is_public: true
+        });
+      }
+
+      const shareUrl = `${window.location.origin}${window.location.pathname}?session=${sessionId}`;
       
       // Testo coinvolgente e giocoso per la condivisione
       const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
@@ -593,13 +656,9 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                 
                 setIsLoading(true);
                 try {
-                    const pagesWithPublicUrl = await Promise.all(
-                        processedPages.map(p => p.publicUrl ? p : uploadPageImage(user, p).then(url => ({...p, publicUrl: url})))
-                    );
-                    
                     const session = {
                         title,
-                        pages: pagesWithPublicUrl,
+                        pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
                         content: studyContent!,
                     };
                     await saveSessionToStorage(user, session);
@@ -638,13 +697,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
 
 
   const handleLoadSession = useCallback((session: StudySession) => {
-    const pagesForApp: ProcessedPage[] = session.pages.map(p => ({
-        id: p.publicUrl,
-        publicUrl: p.publicUrl,
-        processedUrl: p.publicUrl,
-        base64: '', // not available from storage
-    }));
-    setProcessedPages(pagesForApp);
+    // Non carichiamo più le immagini delle pagine
+    setProcessedPages([]);
     setStudyContent(session.content);
     setCurrentSessionId(session.id);
     setChatHistory([]);
@@ -830,7 +884,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                                 <span>Nuova Sessione</span>
                                 </button>
                             </div>
-                            {mainView === 'studying' && studyContent && currentSessionId && (
+                            {mainView === 'studying' && studyContent && (
                                 <div className="w-full sm:w-auto flex justify-end">
                                     <button
                                     onClick={handleShareSession}
@@ -949,6 +1003,18 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
           </div>
         </div>
       )}
+      <AuthRequiredModal
+        isOpen={showAuthRequiredModal}
+        onClose={() => setShowAuthRequiredModal(false)}
+        onLogin={() => {
+          setShowAuthRequiredModal(false);
+          setAuthView('login');
+        }}
+        onRegister={() => {
+          setShowAuthRequiredModal(false);
+          setAuthView('register');
+        }}
+      />
 
     </div>
   );

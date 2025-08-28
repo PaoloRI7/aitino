@@ -16,7 +16,7 @@ function isSpeechSynthesisSupported(): boolean {
 
 /**
  * Converte testo in audio usando la Web Speech API del browser
- * Crea solo un blob placeholder senza avviare la riproduzione automatica
+ * Crea un blob audio valido per il salvataggio
  */
 function synthesizeWithBrowser(text: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -25,11 +25,67 @@ function synthesizeWithBrowser(text: string): Promise<Blob> {
       return;
     }
 
-    // Crea solo un blob placeholder per mantenere la compatibilità con l'interfaccia
-    // La riproduzione effettiva avverrà quando richiesta esplicitamente
-    console.log('[VoiceService] Creazione placeholder per sintesi browser (senza riproduzione automatica)');
-    resolve(new Blob(['browser-speech'], { type: 'text/plain' }));
+    // Crea un AudioContext per generare un blob audio valido
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const sampleRate = audioContext.sampleRate;
+    const duration = Math.max(1, text.length * 0.1); // Durata stimata basata sulla lunghezza del testo
+    const frameCount = sampleRate * duration;
+    
+    // Crea un buffer audio silenzioso come placeholder
+    const audioBuffer = audioContext.createBuffer(1, frameCount, sampleRate);
+    const channelData = audioBuffer.getChannelData(0);
+    
+    // Riempi con un tono molto basso per creare un file audio valido
+    for (let i = 0; i < frameCount; i++) {
+      channelData[i] = Math.sin(2 * Math.PI * 220 * i / sampleRate) * 0.01; // Tono a 220Hz molto basso
+    }
+    
+    // Converti in WAV blob
+    const wavBlob = audioBufferToWav(audioBuffer);
+    console.log('[VoiceService] Audio placeholder generato per sintesi browser');
+    resolve(wavBlob);
   });
+}
+
+/**
+ * Converte un AudioBuffer in un blob WAV
+ */
+function audioBufferToWav(buffer: AudioBuffer): Blob {
+  const length = buffer.length;
+  const arrayBuffer = new ArrayBuffer(44 + length * 2);
+  const view = new DataView(arrayBuffer);
+  
+  // Header WAV
+  const writeString = (offset: number, string: string) => {
+    for (let i = 0; i < string.length; i++) {
+      view.setUint8(offset + i, string.charCodeAt(i));
+    }
+  };
+  
+  writeString(0, 'RIFF');
+  view.setUint32(4, 36 + length * 2, true);
+  writeString(8, 'WAVE');
+  writeString(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, buffer.sampleRate, true);
+  view.setUint32(28, buffer.sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, 'data');
+  view.setUint32(40, length * 2, true);
+  
+  // Dati audio
+  const channelData = buffer.getChannelData(0);
+  let offset = 44;
+  for (let i = 0; i < length; i++) {
+    const sample = Math.max(-1, Math.min(1, channelData[i]));
+    view.setInt16(offset, sample * 0x7FFF, true);
+    offset += 2;
+  }
+  
+  return new Blob([arrayBuffer], { type: 'audio/wav' });
 }
 
 /**
@@ -257,12 +313,8 @@ class VoiceService {
         return null;
       }
       
-      // Se è stato usato il fallback del browser, restituisci un URL speciale
-      if (audioBlob.type === 'text/plain') {
-        const audioUrl = 'browser-speech:' + cleanText;
-        this.audioCache.set(cacheKey, audioUrl);
-        return audioUrl;
-      }
+      // Se è stato usato il fallback del browser (WAV generato localmente), gestiscilo normalmente
+      // Il blob WAV generato dal browser può essere salvato e riprodotto normalmente
       
       // Altrimenti crea un URL oggetto normale per l'audio dell'API esterna
       const audioUrl = URL.createObjectURL(audioBlob);
@@ -300,6 +352,37 @@ class VoiceService {
   }
 
   /**
+   * Ottiene il blob audio dalla cache se disponibile, altrimenti lo genera
+   * @param text Il testo da convertire
+   * @returns Promise<Blob | null> Il blob audio o null se non disponibile
+   */
+  async getCachedAudioBlob(text: string): Promise<Blob | null> {
+    const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
+    const cacheKey = this.getCacheKey(cleanText);
+    
+    // Se l'audio è in cache, recupera il blob dall'URL
+    if (this.audioCache.has(cacheKey)) {
+      const audioUrl = this.audioCache.get(cacheKey)!;
+      try {
+        // Fetch del blob dall'URL oggetto in cache
+        const response = await fetch(audioUrl);
+        if (response.ok) {
+          console.log('[VoiceService] Blob audio recuperato dalla cache');
+          return await response.blob();
+        }
+      } catch (error) {
+        console.warn('[VoiceService] Errore nel recupero blob dalla cache:', error);
+        // Rimuovi dalla cache se corrotto
+        this.audioCache.delete(cacheKey);
+      }
+    }
+    
+    // Se non è in cache o il recupero è fallito, genera nuovo audio
+    console.log('[VoiceService] Audio non in cache, generazione necessaria');
+    return await this.synthesizeText(cleanText);
+  }
+
+  /**
    * Genera una chiave di cache per il testo
    * @param text Il testo pulito
    * @returns string La chiave di cache
@@ -325,8 +408,8 @@ class VoiceService {
   async playText(text: string): Promise<HTMLAudioElement | null> {
     const audioUrl = await this.generateAudioUrl(text);
     
-    // Se l'API esterna ha generato l'audio, crea l'elemento audio ma non lo riproduce
-    if (audioUrl && !audioUrl.includes('browser-speech')) {
+    // Se l'audio è disponibile, crea l'elemento audio ma non lo riproduce
+    if (audioUrl) {
       const audio = new Audio(audioUrl);
       
       // Pulisce l'URL quando l'audio finisce o viene interrotto

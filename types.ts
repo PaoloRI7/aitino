@@ -27,6 +27,7 @@ export interface StudyContent {
   flashcards: Flashcard[];
   quiz: QuizQuestion[];
   keyPoints: string[];
+  audioUrl?: string; // URL dell'audio del riassunto salvato
 }
 
 export interface ChatMessage {
@@ -44,9 +45,10 @@ export interface StudySession {
   user_id: string;
   title: string;
   created_at: string; // ISO date string from database
-  pages: { publicUrl: string }[]; // Store only essential info
+  pages: { publicUrl: string }[]; // Store only essential info (mantenuto per compatibilità)
   content: StudyContent;
   is_public?: boolean; // Campo per sessioni condivise pubblicamente
+  audioUrl?: string; // URL dell'audio del riassunto (deprecato, ora in content.audioUrl)
 }
 
 

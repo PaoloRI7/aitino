@@ -15,6 +15,7 @@ interface SummaryViewProps {
   keyPoints: string[];
   onUpdateSummary: (html: string) => void;
   currentSessionId?: string | null;
+  audioUrl?: string; // URL dell'audio salvato (opzionale)
 }
 
 // Helper per ottenere tutti i nodi di testo da un elemento
@@ -33,7 +34,7 @@ const getTextNodes = (node: Node): Node[] => {
 };
 
 
-export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, currentSessionId }) => {
+export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, currentSessionId, audioUrl }) => {
   const { user } = useAuth();
   const [highlightMode, setHighlightMode] = useState(false);
   const [isHighlighting, setIsHighlighting] = useState(false);
@@ -253,7 +254,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
             >
               {highlightMode ? <SaveIcon className="w-5 h-5" /> : <HighlightIcon className="w-5 h-5" />}
             </button>
-            <AudioPlayer text={summary} />
+            <AudioPlayer text={summary} audioUrl={audioUrl} />
           </div>
         </div>
         

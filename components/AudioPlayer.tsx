@@ -4,9 +4,10 @@ import { voiceService } from '../services/voiceService';
 
 interface AudioPlayerProps {
   text: string;
+  audioUrl?: string; // URL dell'audio salvato (opzionale)
 }
 
-export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
+export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState(false); // Nuovo stato per tracciare la generazione audio
@@ -19,8 +20,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
   const browserWordsRef = useRef<string[]>([]); // Parole per la sintesi browser
   const browserCurrentWordRef = useRef<number>(0); // Parola corrente per la sintesi browser
   
-  // Controlla se l'audio è già in cache
-  const isAudioReady = voiceService.isAudioCached(text);
+  // Controlla se l'audio è già in cache o se abbiamo un URL salvato
+  const isAudioReady = audioUrl || voiceService.isAudioCached(text);
   
   // Controlla se l'audio è in fase di pre-generazione
   const isPreGenerating = voiceService.isAudioGenerating(text);
@@ -86,6 +87,15 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         return;
       }
 
+      // Se abbiamo un audioUrl salvato, usalo direttamente
+      if (audioUrl) {
+        console.log('[AudioPlayer] Utilizzo audio salvato dalla sessione');
+        setIsLoading(true);
+        setIsGeneratingAudio(false);
+        await playWithExternalAPI(audioUrl);
+        return;
+      }
+
       // Se l'API esterna non è disponibile, usa direttamente il browser
       if (!voiceService.isApiAvailable()) {
         console.log('[AudioPlayer] API non disponibile, utilizzo diretto del browser');
@@ -99,16 +109,12 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         setIsLoading(true);
         const cachedAudioUrl = await voiceService.generateAudioUrl(cleanText);
         
-        // Se l'audio in cache proviene dal browser, usa direttamente speechSynthesis
-        if (cachedAudioUrl && cachedAudioUrl.startsWith('browser-speech:')) {
-          console.log('[AudioPlayer] Utilizzo sintetizzatore del browser (cached)');
-          await playWithBrowserSynthesis(cleanText);
-          return;
-        }
+        // Tutti gli audio sono ora blob validi, non serve controllo speciale
         
         // Se l'audio in cache è dall'API esterna, usalo
         if (cachedAudioUrl) {
           console.log('[AudioPlayer] Utilizzo audio API esterna (cached)');
+          setIsGeneratingAudio(false);
           await playWithExternalAPI(cachedAudioUrl);
           return;
         }
@@ -120,31 +126,25 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       console.log('[AudioPlayer] Inizio generazione nuovo audio...');
       
       // Prova a generare nuovo audio solo se l'API è disponibile
-      const audioUrl = await voiceService.generateAudioUrl(cleanText);
+      const generatedAudioUrl = await voiceService.generateAudioUrl(cleanText);
       
       // Se l'API vocale non è disponibile, usa il browser
-      if (!audioUrl) {
+      if (!generatedAudioUrl) {
         console.log('[AudioPlayer] API non disponibile durante generazione, uso browser');
         await playWithBrowserSynthesis(cleanText);
         return;
       }
 
-      // Se il risultato è dal browser, usa speechSynthesis
-      if (audioUrl.startsWith('browser-speech:')) {
-        console.log('[AudioPlayer] Utilizzo sintetizzatore del browser');
-        await playWithBrowserSynthesis(cleanText);
-        return;
-      }
+      // Tutti gli audio sono ora blob validi, usa l'elemento audio normale
       
       // Altrimenti usa l'audio dell'API esterna
       console.log('[AudioPlayer] Utilizzo audio API esterna');
-      await playWithExternalAPI(audioUrl);
+      await playWithExternalAPI(generatedAudioUrl);
       
     } catch (error) {
       console.error('Errore durante la generazione audio:', error);
       setIsPlaying(false);
       setUsingBrowserSynthesis(false);
-    } finally {
       setIsLoading(false);
       setIsGeneratingAudio(false);
     }
@@ -243,9 +243,15 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       setCurrentTime(audio.currentTime);
     };
     
+    // Listener per quando l'audio inizia effettivamente a riprodursi
+    audio.onplay = () => {
+      setIsLoading(false);
+      setIsGeneratingAudio(false);
+      setIsPlaying(true);
+      setIsPaused(false);
+    };
+    
     await audio.play();
-    setIsPlaying(true);
-    setIsPaused(false);
   };
 
   return (
@@ -264,10 +270,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         }`}
         aria-label={
           isPreGenerating
-            ? 'Pre-generazione audio in corso...'
-            : isGeneratingAudio
-            ? 'Generazione audio in corso...'
-            : isLoading 
+          ? 'Sto creando l\'audio...'
+          : isGeneratingAudio
+          ? 'Generazione audio in corso...'
+          : isLoading 
             ? 'Caricamento...' 
             : isPlaying 
             ? (usingBrowserSynthesis ? 'Pausa (Browser)' : 'Pausa') 
@@ -279,9 +285,11 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
         }
         title={
           isPreGenerating
-            ? 'Pre-generazione audio in corso, attendere...'
-            : isGeneratingAudio
-            ? 'Generazione audio in corso, attendere...'
+          ? 'Sto creando l\'audio, attendere...'
+          : isGeneratingAudio
+          ? 'Generazione audio in corso, attendere...'
+          : isLoading
+            ? 'Caricamento...'
             : isPaused
             ? 'Riprendi la riproduzione da dove si era fermata'
             : usingBrowserSynthesis
@@ -303,10 +311,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text }) => {
       </button>
       <div className="text-xs text-slate-500 mt-1">
         {isPreGenerating
-          ? 'Pre-generazione in corso...'
-          : isGeneratingAudio
-          ? 'Generazione audio in corso...'
-          : isLoading
+        ? 'Sto creando l\'audio...'
+        : isGeneratingAudio
+        ? 'Generazione audio in corso...'
+        : isLoading
           ? 'Caricamento...'
           : isPlaying
           ? usingBrowserSynthesis

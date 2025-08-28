@@ -28,6 +28,7 @@ export const StudyAids: React.FC<StudyAidsProps> = ({ content, activeTab, chatHi
                   keyPoints={content.keyPoints} 
                   onUpdateSummary={onUpdateSummary}
                   currentSessionId={currentSessionId}
+                  audioUrl={content.audioUrl}
                />;
       case 'flashcards':
         return <FlashcardView flashcards={content.flashcards} />;
