@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { GameCharacter } from './GameCharacter';
 import { PlayIcon } from './IconComponents';
-import { AdSenseBanner } from './AdSenseBanner';
 
 interface MiniGameProps {
   message?: string;
@@ -671,16 +670,27 @@ export const MiniGame: React.FC<MiniGameProps> = ({
 
       {/* Spazi Pubblicitari Integrati */}
       <div className={`space-y-2 ${isMobile ? 'mt-2 -mx-4 px-4' : 'mt-4'} w-full`}>
-        {/* Banner AdSense - Responsive */}
-        <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
+        {/* Banner Spio Kids - Sponsor */}
+        <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
           <div className={`bg-white rounded-md text-center relative flex items-center justify-center ${
-            isMobile ? 'p-2 min-h-[60px]' : 'p-3 min-h-[80px]'
+            isMobile ? 'p-3 min-h-[70px]' : 'p-4 min-h-[90px]'
           }`}>
-            <div className="absolute top-0.5 right-1 text-xs text-gray-400">Ads</div>
-            <AdSenseBanner 
-              adFormat="rectangle"
-              className="w-full"
-            />
+            <div className="absolute top-1 right-2 text-xs text-gray-400">Sponsor</div>
+            <div className="flex items-center justify-center space-x-3">
+              <div className={`${isMobile ? 'text-2xl' : 'text-3xl'}`}>👶</div>
+              <div className="text-center">
+                <div className={`font-bold text-gray-800 ${
+                  isMobile ? 'text-sm' : 'text-lg'
+                }`}>Spio Kids</div>
+                <div className={`text-gray-600 ${
+                  isMobile ? 'text-xs' : 'text-sm'
+                }`}>Abbigliamento bambini</div>
+                <div className={`text-purple-600 font-semibold ${
+                  isMobile ? 'text-xs' : 'text-sm'
+                }`}>www.spio.it</div>
+              </div>
+              <div className={`${isMobile ? 'text-2xl' : 'text-3xl'}`}>✨</div>
+            </div>
           </div>
         </div>
 

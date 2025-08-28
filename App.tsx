@@ -18,7 +18,7 @@ import { CornerSelector } from './components/CornerSelector';
 import { AnimatedBackground } from './components/AnimatedBackground';
 import { resizeImage } from './services/imageResizer';
 import { LibraryView } from './components/LibraryView';
-import { saveSession as saveSessionToStorage, getSessions, uploadPageImage } from './services/storageService';
+import { saveSession, getSessions, uploadPageImage, getSessionById } from './services/storageService';
 import { UserMenu } from './components/UserMenu';
 import { CreditsView } from './components/CreditsView';
 import { BottomNavBar, ActiveTab } from './components/BottomNavBar';
@@ -129,6 +129,32 @@ export default function App() {
       setTimeout(() => setShowRecoveryMessage(false), 5000);
     }
   }, [sessionRecovered]);
+
+  // Gestione dei parametri URL per sessioni condivise
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const sharedSessionId = urlParams.get('session');
+    
+    if (sharedSessionId) {
+      const loadSharedSession = async () => {
+        try {
+          const sharedSession = await getSessionById(sharedSessionId);
+          if (sharedSession) {
+            handleLoadSession(sharedSession);
+            // Rimuovi il parametro dall'URL senza ricaricare la pagina
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } else {
+            setLocalError('Sessione non trovata o non più disponibile.');
+          }
+        } catch (error) {
+          console.error('Errore nel caricare la sessione condivisa:', error);
+          setLocalError('Errore nel caricare la sessione condivisa.');
+        }
+      };
+      
+      loadSharedSession();
+    }
+  }, []);
 
   // Salvataggio automatico della sessione quando cambiano i dati
   useEffect(() => {
@@ -295,19 +321,19 @@ export default function App() {
       setStudyContent({ fullText, summary, summaryHtml, flashcards, quiz, keyPoints });
 
       // Create initial chat history with context for the AI
-      const systemPromptText = `Sei AiTino, un tutor IA esperto specializzato nell'aiutare gli studenti. 
+      const systemPromptText = `Sei AiTino, un tutor IA esperto. 
 
 CONTENUTO DEL MATERIALE:
 "${fullText}"
 
 STILE DI RISPOSTA:
-- Risposte SINTETICHE e DIRETTE (massimo 150-200 parole)
-- Vai dritto al punto senza introduzioni lunghe
-- Usa esempi concreti e analogie semplici
-- Cita parti specifiche del testo quando necessario
-- SEMPRE concludi con UNA SOLA domanda breve per verificare la comprensione (es. "Hai capito la differenza tra X e Y?" o "Vuoi che approfondisca questo concetto?")
+- Risposte ULTRA-CONCISE (massimo 80-100 parole)
+- Vai SUBITO al punto, zero introduzioni
+- Una sola idea principale per risposta
+- Usa esempi pratici e semplici
+- Concludi sempre con una domanda breve (max 10 parole)
 
-IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e focalizzate. Ogni risposta deve essere autosufficiente e completa.`;
+IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenziale.`;
       
       startChatSession(systemPromptText);
 
@@ -491,6 +517,59 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
     });
   }, [studyContent, processedPages, currentSessionId, user]);
 
+  const handleShareSession = async () => {
+    // Se l'utente non è loggato, chiedi di fare login
+    if (!user) {
+      alert('Per condividere una sessione devi prima effettuare il login. Clicca su "Accedi" nel menu utente.');
+      return;
+    }
+
+    // Se la sessione non è salvata, chiedi di salvarla
+    if (!currentSessionId) {
+      alert('Per condividere questa sessione devi prima salvarla. Vai nella Libreria e salva la sessione corrente.');
+      return;
+    }
+
+    try {
+      // Prima di condividere, imposta la sessione come pubblica
+      if (studyContent) {
+        await saveSession(user, {
+          id: currentSessionId,
+          title: studyContent.title || 'Sessione di Studio',
+          content: studyContent,
+          pages: processedPages.map(p => ({ 
+            id: '', 
+            processedUrl: '', 
+            base64: '', 
+            publicUrl: p.publicUrl 
+          })),
+          is_public: true
+        });
+      }
+
+      const shareUrl = `${window.location.origin}${window.location.pathname}?session=${currentSessionId}`;
+      const sessionTitle = studyContent?.title || 'Sessione di Studio';
+      
+      // Testo coinvolgente e giocoso per la condivisione
+      const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
+
+      if (navigator.share) {
+        await navigator.share({
+          title: `${sessionTitle} - AiTino`,
+          text: shareText,
+          url: shareUrl
+        });
+      } else {
+        // Fallback: copia negli appunti
+        await navigator.clipboard.writeText(shareText);
+        alert('Messaggio copiato negli appunti! Incollalo e condividilo con i tuoi amici per aiutarli a studiare meglio! 🎉');
+      }
+    } catch (error) {
+      console.error('Errore durante la condivisione:', error);
+      alert('Errore durante la condivisione della sessione.');
+    }
+  };
+
   const handleStartNewSession = () => {
     const hasUnsavedContent = mainView === 'studying' && studyContent && !currentSessionId && !!user;
     const hasContentToReset = processedPages.length > 0 || (mainView === 'studying' && studyContent);
@@ -652,6 +731,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
         onSendMessage={handleSendMessage} 
         isAnswering={isAnswering} 
         onUpdateSummary={handleUpdateSummaryHtml}
+        currentSessionId={currentSessionId}
       />
     : <div className="text-center p-8 text-slate-600">Nessun contenuto di studio da visualizzare. <button onClick={resetStateAndGoToUpload} className="text-teal-600 font-bold">Inizia una nuova sessione</button>.</div>
   );
@@ -729,25 +809,39 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
                             <div className="container mx-auto p-4 md:p-8 flex-1 overflow-y-auto">
                             <div>
                         {(mainView === 'studying' || (mainView === 'upload' && processedPages.length > 0)) && (
-                        <div className="flex justify-end gap-2 mb-4">
-                            {mainView === 'studying' && studyContent && (
+                        <div className="flex flex-wrap justify-end gap-2 mb-4">
+                            <div className="flex gap-2">
+                                {mainView === 'studying' && studyContent && (
+                                    <button
+                                    onClick={handleSaveSession}
+                                    className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
+                                    aria-label="Salva Sessione"
+                                    >
+                                    <SaveIcon className="w-5 h-5"/>
+                                    <span>Salva Sessione</span>
+                                    </button>
+                                )}
                                 <button
-                                onClick={handleSaveSession}
+                                onClick={handleStartNewSession}
                                 className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
-                                aria-label="Salva Sessione"
+                                aria-label="Inizia una nuova sessione di studio"
                                 >
-                                <SaveIcon className="w-5 h-5"/>
-                                <span>Salva Sessione</span>
+                                <PlusCircleIcon className="w-5 h-5"/>
+                                <span>Nuova Sessione</span>
                                 </button>
+                            </div>
+                            {mainView === 'studying' && studyContent && currentSessionId && (
+                                <div className="w-full sm:w-auto flex justify-end">
+                                    <button
+                                    onClick={handleShareSession}
+                                    className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105 border-2 border-teal-400 hover:border-teal-500 w-full sm:w-auto"
+                                    aria-label="Condividi Sessione"
+                                    >
+                                    <span>👥</span>
+                                    <span className="font-semibold">Aiuta un amico a studiare</span>
+                                    </button>
+                                </div>
                             )}
-                            <button
-                            onClick={handleStartNewSession}
-                            className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
-                            aria-label="Inizia una nuova sessione di studio"
-                            >
-                            <PlusCircleIcon className="w-5 h-5"/>
-                            <span>Nuova Sessione</span>
-                            </button>
                         </div>
                         )}
                     
@@ -855,6 +949,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
           </div>
         </div>
       )}
+
     </div>
   );
 }

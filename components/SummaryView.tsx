@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { AudioPlayer } from './AudioPlayer';
 import { CheckIcon, HighlightIcon, SaveIcon, Trash2Icon } from './IconComponents';
 import type { Point } from '../types';
+import { useAuth } from './AuthContext';
 
 const convertMarkdownBold = (text: string | undefined | null): string => {
   if (!text) return '';
@@ -13,6 +14,7 @@ interface SummaryViewProps {
   summaryHtml?: string;
   keyPoints: string[];
   onUpdateSummary: (html: string) => void;
+  currentSessionId?: string | null;
 }
 
 // Helper per ottenere tutti i nodi di testo da un elemento
@@ -31,7 +33,8 @@ const getTextNodes = (node: Node): Node[] => {
 };
 
 
-export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary }) => {
+export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, currentSessionId }) => {
+  const { user } = useAuth();
   const [highlightMode, setHighlightMode] = useState(false);
   const [isHighlighting, setIsHighlighting] = useState(false);
   const [highlightPath, setHighlightPath] = useState<Point[]>([]);
@@ -235,6 +238,8 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
     setHighlightMode(prev => !prev);
   };
 
+
+
   return (
     <div className="space-y-8 animate-fade-in">
       <div>
@@ -251,6 +256,8 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
             <AudioPlayer text={summary} />
           </div>
         </div>
+        
+
 
         
         {highlightMode && (

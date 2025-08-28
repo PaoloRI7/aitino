@@ -111,10 +111,11 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <button
                 onClick={onUserClick}
-                className="p-2 rounded-full hover:bg-white/20 transition-colors"
+                className="p-2 rounded-full hover:bg-white/20 transition-all duration-200 hover:scale-105 active:scale-95 ring-2 ring-white/30 hover:ring-white/50"
                 aria-label="Menu utente"
+                title="Clicca per aprire il menu utente"
               >
-                <UserIcon className="w-8 h-8 text-white" />
+                <UserIcon className="w-8 h-8 text-white drop-shadow-sm" />
               </button>
             </div>
           ) : (

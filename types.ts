@@ -46,6 +46,7 @@ export interface StudySession {
   created_at: string; // ISO date string from database
   pages: { publicUrl: string }[]; // Store only essential info
   content: StudyContent;
+  is_public?: boolean; // Campo per sessioni condivise pubblicamente
 }
 
 
@@ -68,6 +69,7 @@ export interface Database {
           created_at: string;
           pages: Json; // Stored as JSONB
           content: Json; // Stored as JSONB
+          is_public: boolean;
         };
         Insert: {
           id?: string;
@@ -76,6 +78,7 @@ export interface Database {
           created_at?: string;
           pages: Json;
           content: Json;
+          is_public?: boolean;
         };
         Update: {
           id?: string;
@@ -84,6 +87,7 @@ export interface Database {
           created_at?: string;
           pages?: Json;
           content?: Json;
+          is_public?: boolean;
         };
       };
     };

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import { UserIcon, MistralIcon, SendIcon } from './IconComponents';
-import { AudioPlayer } from './AudioPlayer';
+// import { AudioPlayer } from './AudioPlayer'; // Rimosso per ottimizzazione
 import { logoAitino } from '../assets/images';
 
 // Utility function to convert **text** to <strong>text</strong>
@@ -42,9 +42,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
         </h2>
       </div>
       
-      {/* Contenitore con bordi arrotondati solo per i messaggi */}
-      <div className="flex-1 mx-4 mb-4 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="h-full overflow-y-auto p-4 space-y-6">
+      {/* Area messaggi ottimizzata */}
+      <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-6">
           {messages.filter(msg => msg.role !== 'system').map((msg, index) => (
             <div key={index} className={`flex items-start gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.role === 'model' && (
@@ -59,11 +58,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
                     dangerouslySetInnerHTML={{ __html: convertMarkdownBold(msg.text) }}
                   />
                 </div>
-                {msg.role === 'model' && (
-                  <div className="px-3 pb-3">
-                    <AudioPlayer text={msg.text} />
-                  </div>
-                )}
+                {/* Audio rimosso per ottimizzazione */}
               </div>
                {msg.role === 'user' && (
                 <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center flex-shrink-0">
@@ -86,8 +81,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
                    </div>
                </div>
           )}
-          <div ref={messagesEndRef} />
-        </div>
+        <div ref={messagesEndRef} />
       </div>
       
       {/* Campo di input - fuori dal contenitore, sempre visibile */}

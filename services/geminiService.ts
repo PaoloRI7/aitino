@@ -1,6 +1,5 @@
 import MistralClient from '@mistralai/mistralai';
 import type { ChatMessage, StudyContent } from '../types';
-import { generateAudioUrl } from './voiceService';
 
 // Tipo per i messaggi dell'API Mistral
 interface MistralChatMessage {
@@ -228,21 +227,7 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
             }
         }
         
-        // Pre-generazione dell'audio del riassunto in background
-        if (content.summary) {
-            try {
-                console.log('[generateStudyAids] Inizio pre-generazione audio del riassunto...');
-                const audioUrl = await generateAudioUrl(content.summary);
-                if (audioUrl) {
-                    console.log('[generateStudyAids] Audio del riassunto pre-generato con successo');
-                } else {
-                    console.log('[generateStudyAids] API vocale non disponibile, pre-generazione saltata');
-                }
-            } catch (error) {
-                console.warn('[generateStudyAids] Errore nella pre-generazione audio:', error);
-                // Non blocchiamo il flusso principale se la generazione audio fallisce
-            }
-        }
+        // Audio generation removed - no longer needed
         
         return { 
             fullText: content.fullText, 
@@ -301,20 +286,7 @@ export async function continueChatStream(message: string) {
                 // A fine stream, aggiungiamo la risposta completa alla cronologia per la chiamata successiva
                 chatHistory.push({ role: 'model', text: completeMessage });
                 
-                // Pre-generazione dell'audio della risposta in background
-                if (completeMessage.trim()) {
-                    console.log('[continueChatStream] Avvio pre-generazione audio della risposta...');
-                    generateAudioUrl(completeMessage).then(audioUrl => {
-                        if (audioUrl) {
-                            console.log('[continueChatStream] Audio della risposta pre-generato con successo');
-                        } else {
-                            console.log('[continueChatStream] API vocale non disponibile, pre-generazione saltata');
-                        }
-                    }).catch(error => {
-                        console.warn('[continueChatStream] Errore nella pre-generazione audio:', error);
-                        // Non blocchiamo il flusso principale se la generazione audio fallisce
-                    });
-                }
+                // Audio generation removed - no longer needed
                 
                 if (attempt > 1) {
                     console.log(`[Mistral continueChatStream] ✅ Successo al tentativo ${attempt}`);

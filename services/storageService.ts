@@ -85,6 +85,7 @@ export const saveSession = async (
         title: session.title,
         content: session.content,
         pages: pagesToSave,
+        is_public: session.is_public || false,
       })
       .eq('id', session.id)
       .eq('user_id', user.id)
@@ -105,6 +106,7 @@ export const saveSession = async (
         content: session.content,
         pages: pagesToSave,
         user_id: user.id,
+        is_public: session.is_public || false,
       })
       .select()
       .single();
@@ -134,6 +136,29 @@ export const getSessions = async (user: User): Promise<StudySession[]> => {
   }
 
   return data as unknown as StudySession[];
+};
+
+// === Sessioni: get single session by ID ====================================
+
+export const getSessionById = async (sessionId: string): Promise<StudySession | null> => {
+  if (!supabase) throw supabaseNotConfiguredError();
+
+  const { data, error } = await supabase
+    .from('study_sessions')
+    .select('*')
+    .eq('id', sessionId)
+    .single();
+
+  if (error) {
+    if (error.code === 'PGRST116') {
+      // Session not found
+      return null;
+    }
+    console.error('Errore nel recuperare la sessione:', error);
+    throw error;
+  }
+
+  return data as unknown as StudySession;
 };
 
 // === Sessioni: delete + cleanup Storage =====================================

@@ -23,7 +23,39 @@ export const CreditsView: React.FC<CreditsViewProps> = ({ onClose }) => {
                 <p className="text-xl font-bold text-slate-700">
                     Paolo Russolillo & Martina Russolillo
                 </p>
-                <div className="mt-8 border-t pt-6 w-full max-w-sm">
+                
+                {/* Sezione Sponsor */}
+                <div className="mt-8 border-t pt-6 w-full max-w-md">
+                    <h3 className="text-lg font-bold text-slate-800 mb-3">💜 Sponsor Ufficiale</h3>
+                    <div className="bg-gradient-to-r from-pink-100 to-purple-100 rounded-lg p-4 mb-4">
+                        <div className="flex items-center justify-center gap-2 mb-2">
+                            <span className="text-2xl">👶</span>
+                            <span className="text-xl font-bold text-purple-800">Spio Kids</span>
+                            <span className="text-2xl">✨</span>
+                        </div>
+                        <p className="text-sm text-purple-700 font-medium">Abbigliamento bambini</p>
+                        <a href="https://www.spio.it" target="_blank" rel="noopener noreferrer" className="text-purple-600 font-semibold hover:text-purple-800 transition-colors">
+                            www.spio.it
+                        </a>
+                        <p className="text-xs text-purple-600 mt-2">Grazie per il supporto! 💖</p>
+                    </div>
+                </div>
+                
+                {/* Sezione Ringraziamenti */}
+                <div className="mt-6 border-t pt-6 w-full max-w-md">
+                    <h3 className="text-lg font-bold text-slate-800 mb-3">🙏 Ringraziamenti Speciali</h3>
+                    <div className="bg-gradient-to-r from-blue-100 to-cyan-100 rounded-lg p-4 mb-4">
+                        <div className="flex items-center justify-center gap-2 mb-2">
+                            <span className="text-2xl">🏫</span>
+                            <span className="text-base font-bold text-blue-800 text-center">Scuola Massimo Troisi</span>
+                        </div>
+                        <p className="text-sm text-blue-700 font-medium text-center">Napoli</p>
+                        <p className="text-xs text-blue-600 mt-2 text-center">Per l'ispirazione e il supporto educativo! 📚</p>
+                    </div>
+                </div>
+                
+                {/* Sezione Contatti */}
+                <div className="mt-6 border-t pt-6 w-full max-w-sm">
                      <p className="text-slate-600">Per informazioni e contatti:</p>
                      <a href="mailto:paolo@russolillo.com" className="font-semibold text-teal-600 hover:text-teal-700 transition-colors">
                         paolo@russolillo.com

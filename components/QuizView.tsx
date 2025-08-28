@@ -84,6 +84,46 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
       
       // Track correct answer
       analytics.trackQuizAnswer(actualQuestionIndex + 1, answer, true, existingAttempt ? existingAttempt.attempts + 1 : 1);
+      
+      // Per risposte corrette, avanza automaticamente dopo un breve delay
+      setTimeout(() => {
+        if (isRetryPhase) {
+          // Rimuovi la domanda dalla lista delle sbagliate
+          setIncorrectQuestions(prev => prev.filter((_, index) => index !== currentRetryIndex));
+          
+          // Se non ci sono più domande sbagliate, termina il quiz
+          if (incorrectQuestions.length === 1) {
+            setQuizComplete(true);
+            const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
+            analytics.trackQuizComplete(firstAttemptScore, quiz.length);
+            return;
+          }
+          
+          // Vai alla prossima domanda sbagliata
+          if (currentRetryIndex >= incorrectQuestions.length - 1) {
+            setCurrentRetryIndex(0);
+          }
+        } else {
+          // Modalità normale - vai alla prossima domanda
+          if (currentQuestionIndex < quiz.length - 1) {
+            setCurrentQuestionIndex(currentQuestionIndex + 1);
+          } else {
+            // Fine del quiz
+            setQuizComplete(true);
+            const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
+            analytics.trackQuizComplete(firstAttemptScore, quiz.length);
+            return;
+          }
+        }
+        
+        // Reset dello stato per la prossima domanda
+        setSelectedAnswer(null);
+        setFeedback(null);
+        
+        // Scroll automatico all'inizio
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 1500); // Delay di 1.5 secondi per mostrare i coriandoli
+      
     } else {
       setFeedback('incorrect');
       if (!isRetryPhase) {
@@ -93,15 +133,15 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
       
       // Track incorrect answer
       analytics.trackQuizAnswer(actualQuestionIndex + 1, answer, false, existingAttempt ? existingAttempt.attempts + 1 : 1);
+      
+      // Mostra la spiegazione solo se la risposta è sbagliata
+      setShowExplanation(true);
+      
+      // Scroll automatico all'inizio dopo aver scelto una risposta
+      setTimeout(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 100);
     }
-    
-    // Mostra sempre la spiegazione
-    setShowExplanation(true);
-    
-    // Scroll automatico all'inizio dopo aver scelto una risposta
-    setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, 100);
   };
 
   const handleNextAfterExplanation = () => {
@@ -276,10 +316,10 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
         </text>
         
         <!-- Brand AiTino -->
-        <g transform="translate(200, 520)">
-          <rect x="-80" y="-15" width="160" height="30" rx="15" fill="rgba(255,255,255,0.2)"/>
+        <g transform="translate(200, 510)">
+          <rect x="-90" y="-20" width="180" height="40" rx="20" fill="rgba(255,255,255,0.2)"/>
           <!-- Logo AiTino -->
-          <g transform="translate(-70, -8) scale(0.15)">
+          <g transform="translate(-80, -10) scale(0.2)">
             <ellipse cx="60" cy="50" rx="40" ry="30" fill="#664EA9"/>
             <ellipse cx="50" cy="42" rx="5" ry="7" fill="#110F22"/>
             <ellipse cx="70" cy="42" rx="5" ry="7" fill="#110F22"/>
@@ -288,15 +328,18 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
             <polygon points="30,30 90,30 80,15 40,15" fill="#FEC703"/>
             <circle cx="60" cy="20" r="2" fill="#E9939F"/>
           </g>
-          <text x="20" y="5" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="18" font-weight="bold">
-            AiTino Quiz
+          <text x="15" y="0" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="20" font-weight="bold">
+            AiTINO
           </text>
         </g>
         
-        <!-- Decorazioni finali -->
-        <path d="M 80 550 Q 200 530 320 550" stroke="#FEC703" stroke-width="3" fill="none" opacity="0.7"/>
-        <circle cx="120" cy="560" r="4" fill="#E9939F" opacity="0.8"/>
-        <circle cx="280" cy="560" r="4" fill="#ECEAE8" opacity="0.8"/>
+        <!-- Frase promozionale -->
+        <text x="200" y="550" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" opacity="0.9">
+          Studia con Aitino e diventa un genio anche tu
+        </text>
+        <text x="200" y="565" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" font-weight="bold" opacity="0.9">
+          www.aitino.it
+        </text>
       </svg>
     `;
     
@@ -403,30 +446,26 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
     const emoji = getResultEmoji(percentage);
     return (
       <div className="flex flex-col items-center justify-center h-full">
-        <div ref={resultRef} className="text-center animate-fade-in flex flex-col items-center justify-center p-6 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl shadow-lg w-full max-w-md">
-            <h3 className="text-3xl font-extrabold text-slate-800 mb-4">Quiz Completato! {emoji}</h3>
-            <p className="text-lg text-slate-600 mb-2">Il tuo punteggio finale è:</p>
-            <p data-testid="quiz-score" className="text-6xl font-extrabold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">{firstAttemptScore} / {quiz.length}</p>
-            <p data-testid="quiz-percentage" className="text-xl font-bold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">({percentage}%)</p>
-            <div className="text-sm text-slate-500 mb-6">
-              {firstAttemptScore} risposte corrette al primo tentativo
-              {quiz.length - firstAttemptScore > 0 && (
-                <span className="block mt-1">
-                  {quiz.length - firstAttemptScore} domande ripetute fino alla risposta corretta
-                </span>
-              )}
-            </div>
+        <div ref={resultRef} className="text-center animate-fade-in flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl shadow-lg w-full max-w-lg">
+            <h3 className="text-2xl font-extrabold text-slate-800 mb-3">Quiz Completato! {emoji}</h3>
             
-            <div className="flex items-center gap-2 text-slate-500 mt-4 pt-4 border-t border-slate-200 w-full justify-center">
+            <p data-testid="quiz-score" className="text-5xl font-extrabold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">{firstAttemptScore} / {quiz.length}</p>
+            <p data-testid="quiz-percentage" className="text-xl font-bold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-4">({percentage}%)</p>
+            
+            <div className="flex items-center gap-2 text-slate-600 mb-3">
                 <img 
                   src={logoAitino}
                   alt="Logo AiTino"
-                  className="w-10 h-10 object-contain"
+                  className="w-8 h-8 object-contain"
                 />
-                <span className="font-bold text-xl tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
+                <span className="font-bold text-lg tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
             </div>
+            
+            <p className="text-xs text-slate-400 mt-2 border-t border-slate-200 pt-2">
+              Studia con Aitino e diventa un genio anche tu - www.aitino.it
+            </p>
         </div>
-        <div className="flex items-center gap-4 mt-8">
+        <div className="flex items-center gap-4 mt-4">
             <button
                 onClick={handleRestart}
                 className="px-8 py-3 bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1"
@@ -445,13 +484,13 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
     );
   }
 
-  // Mostra la schermata di spiegazione invece delle domande
+  // Mostra la schermata di spiegazione invece delle domande (solo per risposte sbagliate)
   if (showExplanation) {
     return (
-      <div className="relative animate-fade-in p-4 md:p-6">
+      <div className="relative animate-fade-in p-3 md:p-4">
         <Confetti fire={showConfetti} />
-        <div className="mb-4">
-          <div className="text-center mb-8">
+        <div className="mb-3">
+          <div className="text-center mb-4">
             <div className="text-sm text-gray-500 mb-2">
               {isRetryPhase ? (
                 <span className="text-orange-600 font-medium">
@@ -472,28 +511,34 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
           </div>
           
           {/* Header della spiegazione */}
-          <div className="text-center mb-6">
-            <div className="text-6xl mb-4">
-              {feedback === 'correct' ? '🎉' : '🤔'}
-            </div>
-            <h3 className={`text-2xl font-bold mb-2 ${
-              feedback === 'correct' ? 'text-green-600' : 'text-red-600'
-            }`}>
-              {feedback === 'correct' ? 'Risposta Corretta!' : 'Risposta Sbagliata'}
+          <div className="text-center mb-4">
+            <div className="text-4xl mb-2">🤔</div>
+            <h3 className="text-xl font-bold mb-2 text-red-600">
+              Risposta Sbagliata
             </h3>
-            <p className="text-gray-600">
+            <p className="text-gray-600 text-sm">
               La risposta corretta è: <span className="font-semibold text-green-600">{currentQuestion.answer}</span>
             </p>
           </div>
           
+          {/* Pulsante Riprova - SOPRA la spiegazione */}
+          <div className="flex justify-center mb-4">
+            <button
+              onClick={handleNextAfterExplanation}
+              className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-purple-700 transition-all duration-200 transform hover:scale-105 shadow-lg"
+            >
+              Riprova
+            </button>
+          </div>
+          
           {/* Spiegazione */}
-          <div className="mt-4 relative">
-            <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-6 shadow-lg mb-2 relative z-10">
-              <h4 className="font-semibold text-blue-800 mb-3 flex items-center text-lg">
+          <div className="mt-3 relative">
+            <div className="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 shadow-lg mb-2 relative z-10">
+              <h4 className="font-semibold text-blue-800 mb-2 flex items-center">
                 <span className="mr-2">💡</span>
                 Spiegazione
               </h4>
-              <p className="text-blue-700 leading-relaxed text-base">
+              <p className="text-blue-700 leading-relaxed text-sm">
                 {currentQuestion.explanation}
               </p>
             </div>
@@ -501,36 +546,20 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
               <img 
                 src={aitinoLibro} 
                 alt="AiTino con libro" 
-                className="w-16 h-16 object-contain relative z-20"
+                className="w-12 h-12 object-contain relative z-20"
               />
             </div>
           </div>
-        </div>
-        
-        {/* Pulsante per continuare */}
-        <div className="flex justify-center mt-8">
-          <button
-            onClick={handleNextAfterExplanation}
-            className="px-8 py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-purple-700 transition-all duration-200 transform hover:scale-105 shadow-lg text-lg"
-          >
-            {feedback === 'correct' ? (
-              isRetryPhase ? 'Continua' : (
-                currentQuestionIndex === quiz.length - 1 ? 'Termina Quiz' : 'Prossima Domanda'
-              )
-            ) : (
-              'Riprova'
-            )}
-          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative animate-fade-in p-4 md:p-6">
+    <div className="relative animate-fade-in p-3 md:p-4">
       <Confetti fire={showConfetti} />
-      <div className="mb-4">
-        <div className="text-center mb-8">
+      <div className="mb-3">
+        <div className="text-center mb-4">
           <div className="text-sm text-gray-500 mb-2">
             {isRetryPhase ? (
               <span className="text-orange-600 font-medium">
@@ -549,20 +578,20 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
             </div>
           )}
         </div>
-        <div className="mt-4 relative">
+        <div className="mt-3 relative">
           <div className="bg-white border-2 border-slate-200 rounded-2xl p-3 shadow-lg mb-2 relative z-10">
-            <h4 className="text-lg font-bold text-slate-800">{currentQuestion.question}</h4>
+            <h4 className="text-base font-bold text-slate-800">{currentQuestion.question}</h4>
           </div>
           <div className="flex justify-start ml-4 -mt-2">
             <img 
               src={aitinoBackchetta} 
               alt="AiTino con bacchetta" 
-              className="w-16 h-16 object-contain relative z-20"
+              className="w-12 h-12 object-contain relative z-20"
             />
           </div>
         </div>
       </div>
-      <div className="space-y-3">
+      <div className="space-y-2">
         {currentQuestion.options.map((option) => (
           <button
             key={option}
