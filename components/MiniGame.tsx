@@ -29,11 +29,12 @@ interface GameState {
 const GAME_WIDTH = 800;
 const GAME_HEIGHT = 400;
 const MOBILE_GAME_WIDTH = 350;
-const MOBILE_GAME_HEIGHT = 320;
+const MOBILE_GAME_HEIGHT = 220;
 const PLAYER_SIZE = 40;
 const OBSTACLE_WIDTH = 30;
 const JUMP_HEIGHT = 100;
-const JUMP_DURATION = 800;
+const JUMP_DURATION = 1000;
+const MOBILE_JUMP_DURATION = 900;
 
 export const MiniGame: React.FC<MiniGameProps> = ({ 
   message, 
@@ -62,8 +63,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
     obstacles: [],
     stars: [],
     clouds: [],
-    gameSpeed: 3,
-    baseSpeed: 3,
+    gameSpeed: 6,
+    baseSpeed: 6,
     speedBoostEndTime: 0,
     damageEffectEndTime: 0,
     isGameStarted: false,
@@ -73,7 +74,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
   // Rilevamento automatico modalità performance
   useEffect(() => {
     const detectPerformanceMode = () => {
-      const isLowEnd = navigator.hardwareConcurrency <= 4 || 
+      const isLowEnd = navigator.hardwareConcurrency < 5 || 
                       /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
                       window.innerWidth <= 768;
       setGameState(prev => ({ ...prev, performanceMode: isLowEnd }));
@@ -94,8 +95,42 @@ export const MiniGame: React.FC<MiniGameProps> = ({
 
   // Funzione per iniziare il gioco
   const startGame = useCallback(() => {
-    setGameState(prev => ({ ...prev, isGameStarted: true }));
-  }, []);
+    const now = Date.now();
+    const gameWidth = isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH;
+    const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
+    
+    // Genera ostacoli iniziali
+    const initialObstacles = [];
+    const obstacleTypes: Array<'mountain' | 'tree' | 'lightning'> = ['mountain', 'tree', 'lightning'];
+    for (let i = 0; i < 3; i++) {
+      initialObstacles.push({
+        id: now + i,
+        x: gameWidth + (i * 300) + 200, // Distribuiti a distanze regolari
+        type: obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)]
+      });
+    }
+    
+    // Genera nuvole iniziali
+    const initialClouds = [];
+    for (let i = 0; i < 4; i++) {
+      initialClouds.push({
+        id: now + i + 100,
+        x: gameWidth + (i * 200) + Math.random() * 100,
+        y: Math.random() * (gameHeight * 0.5) + 15,
+        size: Math.random() * 50 + 40,
+        speed: Math.random() * 0.8 + 0.3
+      });
+    }
+    
+    setGameState(prev => ({ 
+      ...prev, 
+      isGameStarted: true,
+      obstacles: initialObstacles,
+      clouds: initialClouds
+    }));
+    
+    lastObstacleRef.current = now;
+  }, [isMobile]);
 
 
 
@@ -103,11 +138,12 @@ export const MiniGame: React.FC<MiniGameProps> = ({
   const jump = useCallback(() => {
     if (!gameState.isJumping && !gameState.isGameOver && gameState.isGameStarted) {
       setGameState(prev => ({ ...prev, isJumping: true }));
+      const jumpDuration = isMobile ? MOBILE_JUMP_DURATION : JUMP_DURATION;
       setTimeout(() => {
         setGameState(prev => ({ ...prev, isJumping: false }));
-      }, JUMP_DURATION);
+      }, jumpDuration);
     }
-  }, [gameState.isJumping, gameState.isGameOver, gameState.isGameStarted]);
+  }, [gameState.isJumping, gameState.isGameOver, gameState.isGameStarted, isMobile]);
 
   // Controlli da tastiera e touch
   useEffect(() => {
@@ -148,8 +184,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
       obstacles: [],
       stars: [],
       clouds: [],
-      gameSpeed: 3,
-      baseSpeed: 3,
+      gameSpeed: 6,
+      baseSpeed: 6,
       speedBoostEndTime: 0,
       damageEffectEndTime: 0,
       isGameStarted: false,
@@ -196,7 +232,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
       // Throttling per dispositivi più lenti
       if (gameState.performanceMode) {
         const deltaTime = now - lastFrameTimeRef.current;
-        if (deltaTime < 33) { // Limita a ~30 FPS in modalità performance
+        if (deltaTime < 50) { // Limita a ~20 FPS in modalità performance per maggiore stabilità
           gameLoopRef.current = requestAnimationFrame(gameLoop);
           return;
         }
@@ -209,7 +245,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         let newState = { ...prev };
 
         // Gestisci effetti temporanei
-        if (now > prev.speedBoostEndTime && prev.gameSpeed === 6) {
+        if (now > prev.speedBoostEndTime && prev.gameSpeed === 8) {
           newState.gameSpeed = prev.baseSpeed;
         }
         if (now > prev.damageEffectEndTime) {
@@ -254,21 +290,21 @@ export const MiniGame: React.FC<MiniGameProps> = ({
  
          newState.stars = newStars;
 
-         // Genera e muovi nuvole (ridotte in modalità performance)
+         // Genera e muovi nuvole (migliorate per visibilità)
          const newClouds = prev.clouds
            .map(cloud => ({ ...cloud, x: cloud.x - cloud.speed }))
            .filter(cloud => cloud.x > -150);
 
-         const cloudProbability = prev.performanceMode ? 0.001 : 0.003;
-         const maxClouds = prev.performanceMode ? 3 : 8;
+         const cloudProbability = prev.performanceMode ? 0.008 : 0.015;
+         const maxClouds = prev.performanceMode ? 6 : 12;
          if (Math.random() < cloudProbability && newClouds.length < maxClouds) {
            const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
            newClouds.push({
              id: now + Math.random(),
              x: isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH,
-             y: Math.random() * (gameHeight * 0.4) + 20,
-             size: Math.random() * 40 + 30,
-             speed: Math.random() * 0.5 + 0.5
+             y: Math.random() * (gameHeight * 0.5) + 15,
+             size: Math.random() * 50 + 40,
+             speed: Math.random() * 0.8 + 0.3
            });
          }
 
@@ -276,8 +312,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
 
         // Incrementa punteggio e velocità base
         const newScore = prev.score + 1;
-        const newBaseSpeed = Math.min(3 + Math.floor(newScore / 800) * 0.5, 6);
-        if (newState.gameSpeed !== 6) { // Solo se non c'è boost attivo
+        const newBaseSpeed = Math.min(6 + Math.floor(newScore / 800) * 0.5, 9);
+        if (newState.gameSpeed !== 8) { // Solo se non c'è boost attivo
           newState.gameSpeed = newBaseSpeed;
         }
         newState.baseSpeed = newBaseSpeed;
@@ -301,8 +337,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           
           switch (collidedObstacle.type) {
             case 'lightning':
-              // Boost velocità a x6 per 6 secondi
-              newState.gameSpeed = 6;
+              // Boost velocità a x8 per 6 secondi
+              newState.gameSpeed = 8;
               newState.speedBoostEndTime = now + 6000;
               break;
             case 'tree':
@@ -393,26 +429,15 @@ export const MiniGame: React.FC<MiniGameProps> = ({
     <div className={`flex flex-col items-center justify-center space-y-6 w-full h-full bg-gradient-to-b from-sky-200 to-green-200 ${
       isMobile ? 'p-0' : 'p-8'
     }`}>
-      {/* Informazioni del gioco */}
-      <div className="text-center space-y-2">
-        <p className="text-xl font-bold text-slate-800">{message || "Mentre aspetti, gioca!"}</p>
-        <p className="text-slate-600 text-sm">{description || "Premi SPAZIO o tocca per saltare gli ostacoli"}</p>
-        <div className="flex gap-4 text-sm font-semibold">
-          <span className="text-blue-600">Punteggio: {gameState.score}</span>
-          <span className={`${
-            gameState.speedBoostEndTime > Date.now() ? 'text-yellow-500 animate-pulse' : 
-            gameState.damageEffectEndTime > 0 ? 'text-red-500' : 
-            'text-purple-600'
-          }`}>
-            Velocità: {gameState.gameSpeed.toFixed(1)}x
-            {gameState.speedBoostEndTime > Date.now() && ' ⚡'}
-            {gameState.damageEffectEndTime > 0 && ' 💥'}
-          </span>
-        </div>
-        
-
-
-      </div>
+      {/* Titolo principale - ancora più grande */}
+       <div className={`text-center ${isMobile ? 'mb-1' : 'mb-3'}`}>
+         <h2 className={`font-bold text-slate-800 ${isMobile ? 'text-3xl mb-1' : 'text-5xl mb-2'}`}>
+           {message || "Sto leggendo le pagine"}
+         </h2>
+         <p className={`text-slate-600 ${isMobile ? 'text-base mb-1' : 'text-xl mb-2'}`}>
+           {description || "Mentre aspetti, divertiti con questo mini-gioco!"}
+         </p>
+       </div>
 
       {/* Area di gioco */}
       <div 
@@ -429,6 +454,26 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         }}
         onClick={gameState.isGameStarted ? jump : undefined}
       >
+        {/* Punteggio e velocità all'interno del gioco in alto */}
+        {gameState.isGameStarted && (
+          <div className={`absolute top-2 left-2 right-2 z-10 flex justify-between items-center ${
+            isMobile ? 'text-xs' : 'text-sm'
+          }`}>
+            <div className="bg-white bg-opacity-90 rounded px-2 py-1 font-semibold text-blue-600">
+              {isMobile ? 'Punti:' : 'Punteggio:'} {gameState.score}
+            </div>
+            <div className={`bg-white bg-opacity-90 rounded px-2 py-1 font-semibold ${
+              gameState.speedBoostEndTime > Date.now() ? 'text-yellow-500 animate-pulse' : 
+              gameState.damageEffectEndTime > 0 ? 'text-red-500' : 
+              'text-purple-600'
+            }`}>
+              {isMobile ? 'Vel:' : 'Velocità:'} {gameState.gameSpeed.toFixed(1)}x
+              {gameState.speedBoostEndTime > Date.now() && ' ⚡'}
+              {gameState.damageEffectEndTime > 0 && ' 💥'}
+            </div>
+          </div>
+        )}
+
         {/* Schermata di avvio del gioco - primo frame */}
         {!gameState.isGameStarted && (
           <div className="absolute inset-0 bg-gradient-to-b from-sky-100 to-green-100">
@@ -486,11 +531,11 @@ export const MiniGame: React.FC<MiniGameProps> = ({
                 e.stopPropagation();
                 onGameComplete?.();
               }}
-              className={`flex items-center gap-1 px-2 py-1 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors shadow-lg ${
-                isMobile ? 'text-xs px-2 py-1' : 'text-sm px-4 py-2'
+              className={`flex items-center gap-1 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors shadow-lg ${
+                isMobile ? 'text-sm px-4 py-3' : 'text-sm px-4 py-2'
               }`}
             >
-              <span className={isMobile ? 'text-xs' : 'text-sm'}>📚</span>
+              <span className={isMobile ? 'text-base' : 'text-sm'}>📚</span>
               {isMobile ? 'Studio' : 'Vai allo Studio'}
             </button>
           </div>
@@ -511,8 +556,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
               left: isMobile ? '60px' : '100px',
               bottom: gameState.isJumping ? `${8 + (isMobile ? JUMP_HEIGHT * 0.8 : JUMP_HEIGHT)}px` : '8px',
               transition: isMobile ? 
-                (gameState.isJumping ? 'bottom 0.25s ease-out' : 'bottom 0.25s ease-in') :
-                (gameState.isJumping ? 'bottom 0.3s ease-out' : 'bottom 0.3s ease-in')
+                (gameState.isJumping ? 'bottom 0.2s ease-out' : 'bottom 0.2s ease-in') :
+                (gameState.isJumping ? 'bottom 0.25s ease-out' : 'bottom 0.25s ease-in')
             }}
           >
             <GameCharacter 
@@ -539,14 +584,14 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           </div>
         ))}
 
-        {/* Nuvole (ridotte in modalità performance) */}
+        {/* Nuvole (migliorate per visibilità) */}
           {gameState.clouds
-            .filter((_, index) => !gameState.performanceMode || index % 2 === 0)
+            .filter((_, index) => !gameState.performanceMode || index % 3 !== 2)
             .map(cloud => (
             <div
               key={cloud.id}
               className={`absolute flex items-center justify-center ${
-                gameState.performanceMode ? 'opacity-50' : 'opacity-70'
+                gameState.performanceMode ? 'opacity-60' : 'opacity-80'
               }`}
               style={{
                 left: `${cloud.x}px`,
@@ -555,7 +600,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
                 height: `${cloud.size * 0.6}px`
               }}
             >
-              <span className="text-white text-2xl">☁️</span>
+              <span className="text-white text-3xl">☁️</span>
             </div>
           ))}
 
@@ -612,24 +657,26 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         )}
       </div>
 
-      {/* Istruzioni compatte sotto il gioco */}
+      {/* Istruzioni compatte sotto il gioco - spazio ridotto */}
       <div className={`text-center text-slate-500 px-2 ${
-        isMobile ? 'text-xs space-y-1' : 'text-sm space-y-2'
+        isMobile ? 'text-xs space-y-0.5 mt-0.5' : 'text-sm space-y-1 mt-1'
       }`}>
         <p className="font-medium">🎮 {isMobile ? 'Tocca per saltare' : 'Premi SPAZIO, freccia SU o tocca per saltare'}</p>
-        <div className={`flex ${isMobile ? 'flex-col space-y-1' : 'justify-center gap-4'} text-xs`}>
-          <span><span className="font-semibold">⚡ Fulmine:</span> Boost velocità</span>
-          <span><span className="font-semibold">🌲 Albero:</span> Rallenta e -100 punti</span>
-          <span><span className="font-semibold">⛰️ Montagna:</span> Game Over</span>
+        <div className={`flex ${isMobile ? 'justify-center gap-2 text-xs' : 'justify-center gap-4'} text-xs`}>
+          <span><span className="font-semibold">⚡</span> Boost</span>
+          <span><span className="font-semibold">🌲</span> -100pt</span>
+          <span><span className="font-semibold">⛰️</span> Game Over</span>
         </div>
       </div>
 
       {/* Spazi Pubblicitari Integrati */}
-      <div className="mt-4 space-y-3">
+      <div className={`space-y-2 ${isMobile ? 'mt-2 -mx-4 px-4' : 'mt-4'} w-full`}>
         {/* Banner AdSense - Responsive */}
-        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 p-1">
-          <div className="bg-white rounded-lg p-3 text-center relative min-h-[100px] flex items-center justify-center">
-            <div className="absolute top-1 right-2 text-xs text-gray-400">Sponsorizzato</div>
+        <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
+          <div className={`bg-white rounded-md text-center relative flex items-center justify-center ${
+            isMobile ? 'p-2 min-h-[60px]' : 'p-3 min-h-[80px]'
+          }`}>
+            <div className="absolute top-0.5 right-1 text-xs text-gray-400">Ads</div>
             <AdSenseBanner 
               adFormat="rectangle"
               className="w-full"
@@ -638,16 +685,22 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         </div>
 
         {/* Banner secondario - stile educativo */}
-        <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-green-500 via-teal-500 to-blue-500 p-1">
-          <div className="bg-white rounded-lg p-3 text-center relative">
-            <div className="absolute top-1 right-2 text-xs text-gray-400">Pubblicità</div>
+        <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-green-500 via-teal-500 to-blue-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
+          <div className={`bg-white rounded-md text-center relative ${
+            isMobile ? 'p-2' : 'p-3'
+          }`}>
+            <div className="absolute top-0.5 right-1 text-xs text-gray-400">Ads</div>
             <div className="flex items-center justify-center space-x-2">
-              <div className="text-xl">📚</div>
+              <div className={isMobile ? 'text-base' : 'text-xl'}>📚</div>
               <div>
-                <div className="text-base font-semibold text-gray-800">Potenzia il Tuo Studio</div>
-                <div className="text-xs text-gray-600">Strumenti avanzati per l'apprendimento</div>
+                <div className={`font-semibold text-gray-800 ${
+                  isMobile ? 'text-sm' : 'text-base'
+                }`}>Potenzia il Tuo Studio</div>
+                <div className={`text-gray-600 ${
+                  isMobile ? 'text-xs' : 'text-xs'
+                }`}>Strumenti avanzati</div>
               </div>
-              <div className="text-xl">⚡</div>
+              <div className={isMobile ? 'text-base' : 'text-xl'}>⚡</div>
             </div>
           </div>
         </div>

@@ -39,7 +39,7 @@ export const StudyAids: React.FC<StudyAidsProps> = ({ content, activeTab, chatHi
   };
 
   return (
-    <div className="h-full w-full overflow-y-auto">
+    <div className="h-full w-full overflow-y-auto overflow-x-hidden">
       {renderContent()}
     </div>
   );

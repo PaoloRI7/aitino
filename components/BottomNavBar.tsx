@@ -24,7 +24,7 @@ interface BottomNavBarProps {
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({ activeTab, setActiveTab, isStudyView }) => {
   return (
-    <div className="h-20 bg-white border-t border-slate-200 shadow-[0_-5px_20px_-5px_rgba(0,0,0,0.05)]">
+    <div className="fixed bottom-0 left-0 right-0 h-20 bg-white border-t border-slate-200 shadow-[0_-5px_20px_-5px_rgba(0,0,0,0.05)] z-50">
         <nav className="container mx-auto h-full flex justify-around items-center px-2">
           {tabConfig.map(({ id, icon: Icon, label }) => {
             const isDisabled = !isStudyView;

@@ -159,6 +159,17 @@ class AnalyticsService {
     });
   }
 
+  trackQuizAnswer(questionIndex: number, selectedAnswer: string, isCorrect: boolean, attempts: number): void {
+    this.pushEvent({
+      event: 'study_action',
+      action: 'quiz_answer',
+      question_index: questionIndex,
+      selected_answer: selectedAnswer,
+      is_correct: isCorrect,
+      attempts: attempts
+    });
+  }
+
   trackFlashcardView(subject?: string): void {
     this.pushEvent({
       event: 'study_action',

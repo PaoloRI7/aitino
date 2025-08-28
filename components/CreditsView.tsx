@@ -1,4 +1,5 @@
 import React from 'react';
+import { logoAitino } from '../assets/images';
 
 interface CreditsViewProps {
     onClose: () => void;
@@ -11,7 +12,7 @@ export const CreditsView: React.FC<CreditsViewProps> = ({ onClose }) => {
                 <div className="mb-6 flex flex-col items-center">
                     <div className="flex items-center gap-3 mb-4">
                         <img
-                            src="/media/logo_aitino.svg"
+                            src={logoAitino}
                             alt="AiTINO Logo"
                             className="w-16 h-16 object-contain"
                         />

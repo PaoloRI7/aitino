@@ -35,6 +35,7 @@ import {
   setupPageRefreshWarning 
 } from './services/sessionPersistence';
 import { analytics } from './services/analytics';
+import { logoAitino, dinoAitino } from './assets/images';
 
 
 type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits';
@@ -638,7 +639,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
           </button>
         </div>
       )}
-      <div className="mt-12 text-center text-slate-500"><span>Aitino è un progetto di Martina Russolillo e Paolo Russolillo</span></div>
+      <div className="mt-6 text-center text-slate-500"><span>Aitino è un progetto di Martina Russolillo e Paolo Russolillo</span></div>
     </>
   );
 
@@ -660,7 +661,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
         className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center p-8"
       >
         <img 
-          src="/media/logo_aitino.svg" 
+          src={logoAitino} 
           alt="AiTino gattino mago" 
           className="w-48 h-48 md:w-56 md:w-56 mb-6 drop-shadow-2xl animate-fade-in-down animate-cauldron-bob" 
         />
@@ -689,7 +690,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
   const isChatViewActive = mainView === 'studying' && activeTab === 'qa';
 
   return (
-    <div className="flex flex-col font-sans overflow-hidden" style={{ height: 'var(--app-height, 100vh)' }}>
+    <div className="flex flex-col font-sans" style={{ height: 'var(--app-height, 100vh)' }}>
       <AnimatedBackground />
 
       {mainView === 'splash' ? (
@@ -700,14 +701,20 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
             
             {!imageToCrop && (
                 <>
-                    <Header onNavigateHome={handleStartNewSession} onMenuClick={handleMenuClick} />
-                    <main className="flex-grow relative z-10 overflow-y-auto">
+                    <Header 
+                        onUserClick={handleMenuClick}
+                        isLoggedIn={!!user}
+                        userPoints={0} // TODO: implementare sistema punti
+                        onLoginClick={() => setAuthView('login')}
+                        onRegisterClick={() => setAuthView('register')}
+                    />
+                    <main className="flex-1 relative z-10 overflow-hidden flex flex-col pb-20">
                         {isAIProcessing ? (
                         <MiniGame 
                           message="Sto leggendo le pagine"
                           description="Mentre aspetti, divertiti con questo mini-gioco!"
                           isProcessingComplete={isProcessingComplete}
-                          customCharacterSvg="/media/dino_aitino.svg"
+                          customCharacterSvg={dinoAitino}
                           onGameComplete={() => {
                             setIsAIProcessing(false);
                             setIsProcessingComplete(false);
@@ -719,7 +726,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
                           description="Attendere prego..."
                         />
                         ) : (
-                            <div className="container mx-auto p-4 md:p-8 h-full">
+                            <div className="container mx-auto p-4 md:p-8 flex-1 overflow-y-auto">
                             <div>
                         {(mainView === 'studying' || (mainView === 'upload' && processedPages.length > 0)) && (
                         <div className="flex justify-end gap-2 mb-4">
@@ -744,7 +751,7 @@ IMPORTANTE: La chat non è scrollabile, quindi mantieni le risposte concise e fo
                         </div>
                         )}
                     
-                        <div className={`bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 transition-all duration-500 flex flex-col ${mainView !== 'upload' ? 'h-full' : ''}`}>
+                        <div className={`bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 transition-all duration-500 flex flex-col overflow-y-auto overflow-x-hidden ${mainView !== 'upload' ? 'flex-1' : ''}`} style={{height: mainView === 'studying' && activeTab === 'qa' ? '85%' : 'auto'}}>
                         {localError && (
                             <div className="text-center text-red-500 bg-red-50 p-4 rounded-lg m-4">
                             <p className="font-semibold">Oh no! Si è verificato un errore</p>
