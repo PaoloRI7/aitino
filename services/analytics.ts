@@ -176,6 +176,15 @@ class AnalyticsService {
     });
   }
 
+  // Metodo generico per tracciare azioni di studio
+  trackStudyAction(action: string, data?: any): void {
+    this.pushEvent({
+      event: 'study_action',
+      action: action,
+      ...data
+    });
+  }
+
   // Tracking di conversioni e obiettivi
   trackConversion(conversionType: string, value?: number): void {
     this.pushEvent({
