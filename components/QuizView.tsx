@@ -8,6 +8,8 @@ import { logoAitino, aitinoBackchetta, aitinoLibro } from '../assets/images';
 
 interface QuizViewProps {
   quiz: QuizQuestion[];
+  sessionTitle?: string;
+  studyTopic?: string;
 }
 
 interface QuestionAttempt {
@@ -16,7 +18,7 @@ interface QuestionAttempt {
   correctOnFirstTry: boolean;
 }
 
-export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
+export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTopic }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
@@ -222,6 +224,23 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
   const createShareImage = (firstAttemptScore: number, totalQuestions: number, percentage: number) => {
     const emoji = getResultEmoji(percentage);
     
+    // Genera messaggio giocoso per l'SVG
+    const getPlayfulSVGMessage = () => {
+      if (studyTopic) {
+        const messages = [
+          `Ho studiato ${studyTopic} e ora sono un genio! 🧠✨`,
+          `${studyTopic}? Fatto! Prossimo obiettivo: conquistare il mondo! 🌍🚀`,
+          `Appena finito di studiare ${studyTopic} con AiTino! 📚💪`,
+          `${studyTopic} ✅ Cervello potenziato al massimo! 🧠⚡`,
+          `Studio completato: ${studyTopic}! Chi ha detto che imparare è noioso? 😎📖`
+        ];
+        return messages[Math.floor(Math.random() * messages.length)];
+      }
+      return "Ho appena completato un quiz con AiTino! 🎯📚";
+    };
+    
+    const playfulMessage = getPlayfulSVGMessage();
+    
     const svgContent = `
       <svg width="400" height="600" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
         <!-- Background gradient con colori AiTino -->
@@ -306,13 +325,10 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
           <text x="95" y="440">Totale domande: ${totalQuestions}</text>
         </g>
         
-        <!-- Messaggio motivazionale con sfondo colorato -->
-        <rect x="50" y="450" width="300" height="25" rx="12" fill="#FEC703" opacity="0.9"/>
-        <text x="200" y="467" text-anchor="middle" fill="#2B2758" font-family="Arial, sans-serif" font-size="14" font-weight="bold">
-          ${firstAttemptScore === totalQuestions ? '🎉 Perfetto! Sei un genio!' : 
-            firstAttemptScore >= totalQuestions * 0.8 ? '🌟 Fantastico! Ottimo lavoro!' : 
-            firstAttemptScore >= totalQuestions * 0.6 ? '👍 Bravo! Buon risultato!' : 
-            '💪 Continua così, migliorerai!'}
+        <!-- Messaggio giocoso personalizzato con sfondo colorato -->
+        <rect x="30" y="440" width="340" height="40" rx="20" fill="#E9939F" opacity="0.9"/>
+        <text x="200" y="465" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="12" font-weight="bold">
+          ${playfulMessage.length > 60 ? playfulMessage.substring(0, 57) + '...' : playfulMessage}
         </text>
         
         <!-- Brand AiTino -->
@@ -444,21 +460,45 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz }) => {
     const firstAttemptScore = questionAttempts.filter(qa => qa.correctOnFirstTry).length;
     const percentage = Math.round((firstAttemptScore / quiz.length) * 100);
     const emoji = getResultEmoji(percentage);
+    
+    // Genera un messaggio giocoso basato sull'argomento di studio
+    const getPlayfulMessage = () => {
+      if (studyTopic) {
+        const messages = [
+          `Ho studiato ${studyTopic} e ora sono un genio! 🧠✨`,
+          `${studyTopic}? Fatto! Prossimo obiettivo: conquistare il mondo! 🌍🚀`,
+          `Appena finito di studiare ${studyTopic} con AiTino! 📚💪`,
+          `${studyTopic} ✅ Cervello potenziato al massimo! 🧠⚡`,
+          `Studio completato: ${studyTopic}! Chi ha detto che imparare è noioso? 😎📖`
+        ];
+        return messages[Math.floor(Math.random() * messages.length)];
+      }
+      return "Ho appena completato un quiz con AiTino! 🎯📚";
+    };
+    
     return (
       <div className="flex flex-col items-center justify-center h-full">
-        <div ref={resultRef} className="text-center animate-fade-in flex flex-col items-center justify-center p-4 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl shadow-lg w-full max-w-lg">
+        <div ref={resultRef} className="text-center animate-fade-in flex flex-col items-center justify-center p-6 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl shadow-lg w-full max-w-lg">
+            {/* Logo grande in alto */}
+            <div className="mb-4">
+                <img 
+                  src={logoAitino}
+                  alt="Logo AiTino"
+                  className="w-20 h-20 object-contain mx-auto"
+                />
+                <span className="block font-bold text-2xl tracking-wider text-slate-700 mt-2" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
+            </div>
+            
             <h3 className="text-2xl font-extrabold text-slate-800 mb-3">Quiz Completato! {emoji}</h3>
             
             <p data-testid="quiz-score" className="text-5xl font-extrabold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">{firstAttemptScore} / {quiz.length}</p>
             <p data-testid="quiz-percentage" className="text-xl font-bold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-4">({percentage}%)</p>
             
-            <div className="flex items-center gap-2 text-slate-600 mb-3">
-                <img 
-                  src={logoAitino}
-                  alt="Logo AiTino"
-                  className="w-8 h-8 object-contain"
-                />
-                <span className="font-bold text-lg tracking-wider" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
+            {/* Messaggio giocoso con argomento */}
+            <div className="bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl p-4 mb-4 border-2 border-purple-200">
+                <p className="text-lg font-semibold text-purple-800 leading-relaxed">
+                    {getPlayfulMessage()}
+                </p>
             </div>
             
             <p className="text-xs text-slate-400 mt-2 border-t border-slate-200 pt-2">

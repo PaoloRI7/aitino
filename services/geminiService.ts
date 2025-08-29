@@ -70,6 +70,7 @@ const retryWithLogging = async <T>(
 
 const studyAidsSchemaDescription = `
 {
+    "title": "A creative and engaging title in Italian (max 50 characters) that captures the main topic/subject of the study material. Should be catchy and descriptive, like 'Storia dell'Arte Rinascimentale' or 'Matematica: Equazioni di Secondo Grado'.",
     "fullText": "The complete extracted text from all images, including titles, subtitles, paragraphs, captions, notes, formulas, and any other textual content in Italian. This will be used for chat context.",
     "summary": "A very detailed and well-structured summary in Italian (300-500 words minimum) using **bold formatting** for key concepts, section titles, and important terms. Organized with clear sections and cognitive techniques for memorization.",
     "keyPoints": [
@@ -220,7 +221,7 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         }
         
         // Validazione della struttura del contenuto
-        const requiredFields = ['fullText', 'summary', 'keyPoints', 'flashcards', 'quiz'];
+        const requiredFields = ['title', 'fullText', 'summary', 'keyPoints', 'flashcards', 'quiz'];
         for (const field of requiredFields) {
             if (!content[field]) {
                 throw new Error(`Campo mancante nella risposta AI: ${field}`);
@@ -243,6 +244,7 @@ Fornisci l'output ESCLUSIVAMENTE come oggetto JSON valido che rispetti rigorosam
         }
         
         return { 
+            title: content.title,
             fullText: content.fullText, 
             summary: content.summary, 
             keyPoints: content.keyPoints, 

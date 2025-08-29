@@ -4,6 +4,7 @@ interface PromptModalProps {
     isOpen: boolean;
     title: string;
     message: React.ReactNode;
+    defaultValue?: string;
     confirmText?: string;
     cancelText?: string;
     onConfirm: (value: string) => void;
@@ -14,6 +15,7 @@ export const PromptModal: React.FC<PromptModalProps> = ({
     isOpen, 
     title, 
     message, 
+    defaultValue = '',
     confirmText = "Conferma", 
     cancelText = "Annulla", 
     onConfirm, 
@@ -23,9 +25,9 @@ export const PromptModal: React.FC<PromptModalProps> = ({
 
     useEffect(() => {
         if (isOpen) {
-            setInputValue(''); // Reset on open
+            setInputValue(defaultValue); // Use default value on open
         }
-    }, [isOpen]);
+    }, [isOpen, defaultValue]);
 
     if (!isOpen) return null;
 

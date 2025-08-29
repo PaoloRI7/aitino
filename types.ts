@@ -21,6 +21,7 @@ export interface ProcessedPage {
 }
 
 export interface StudyContent {
+  title?: string; // Titolo generato dall'AI per la sessione
   fullText: string; // Complete extracted text for chat context
   summary: string; // Plain text for audio player
   summaryHtml?: string; // HTML with highlights for display

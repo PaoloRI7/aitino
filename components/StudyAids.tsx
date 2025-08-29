@@ -15,9 +15,19 @@ interface StudyAidsProps {
   isAnswering: boolean;
   onUpdateSummary: (html: string) => void;
   currentSessionId?: string | null;
+  sessionTitle?: string;
 }
 
-export const StudyAids: React.FC<StudyAidsProps> = ({ content, activeTab, chatHistory, onSendMessage, isAnswering, onUpdateSummary, currentSessionId }) => {
+export const StudyAids: React.FC<StudyAidsProps> = ({ 
+  content, 
+  activeTab, 
+  chatHistory, 
+  onSendMessage, 
+  isAnswering, 
+  onUpdateSummary,
+  currentSessionId,
+  sessionTitle
+}) => {
 
   const renderContent = () => {
     switch (activeTab) {
@@ -33,7 +43,11 @@ export const StudyAids: React.FC<StudyAidsProps> = ({ content, activeTab, chatHi
       case 'flashcards':
         return <FlashcardView flashcards={content.flashcards} />;
       case 'quiz':
-        return <QuizView quiz={content.quiz} />;
+        return <QuizView 
+        quiz={content.quiz} 
+        sessionTitle={sessionTitle}
+        studyTopic={content.summary ? content.summary.split('.')[0] : undefined}
+      />;
       case 'qa':
         return <ChatView messages={chatHistory} onSendMessage={onSendMessage} isAnswering={isAnswering} />;
       default:

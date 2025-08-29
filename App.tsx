@@ -499,6 +499,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
           setPrompt({
               title: "Salva Sessione di Studio",
               message: "Inserisci un titolo per questa sessione:",
+              defaultValue: studyContent?.title || 'Sessione di Studio',
               confirmText: "Salva",
               onConfirm: async (title) => {
                   setPrompt(null);
@@ -837,6 +838,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         isAnswering={isAnswering} 
         onUpdateSummary={handleUpdateSummaryHtml}
         currentSessionId={currentSessionId}
+        sessionTitle={sessionTitle}
       />
     : <div className="text-center p-8 text-slate-600">Nessun contenuto di studio da visualizzare. <button onClick={resetStateAndGoToUpload} className="text-teal-600 font-bold">Inizia una nuova sessione</button>.</div>
   );
