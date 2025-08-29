@@ -69,6 +69,7 @@ export default function App() {
   const [processedPages, setProcessedPages] = useState<ProcessedPage[]>([]);
   const [studyContent, setStudyContent] = useState<StudyContent | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [sessionTitle, setSessionTitle] = useState<string>('');
 
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [isAnswering, setIsAnswering] = useState<boolean>(false);
@@ -125,6 +126,7 @@ export default function App() {
     if (savedSession && !sessionRecovered) {
       setProcessedPages(savedSession.processedPages);
       setStudyContent(savedSession.studyContent);
+      setSessionTitle(savedSession.studyContent?.title || '');
       setChatHistory(savedSession.chatHistory);
       setCurrentSessionId(savedSession.currentSessionId);
       setActiveTab(savedSession.activeTab as ActiveTab);
@@ -362,11 +364,12 @@ export default function App() {
 
     try {
       const imagesBase64 = processedPages.map(p => p.base64);
-      const { fullText, summary, flashcards, quiz, keyPoints } = await generateStudyAids(imagesBase64);
+      const { title, fullText, summary, flashcards, quiz, keyPoints } = await generateStudyAids(imagesBase64);
 
       // Convert markdown bold to HTML for summary
       const summaryHtml = convertMarkdownBold(summary);
-      setStudyContent({ fullText, summary, summaryHtml, flashcards, quiz, keyPoints });
+      setStudyContent({ title, fullText, summary, summaryHtml, flashcards, quiz, keyPoints });
+      setSessionTitle(title || 'Sessione di Studio');
 
       // Create initial chat history with context for the AI
       const systemPromptText = `Sei AiTino, un tutor IA esperto. 
@@ -589,7 +592,6 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
       }
 
       const shareUrl = `${window.location.origin}${window.location.pathname}?session=${currentSessionId}`;
-      const sessionTitle = studyContent?.title || 'Sessione di Studio';
       
       // Testo coinvolgente e giocoso per la condivisione
       const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
@@ -752,6 +754,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
     // Non carichiamo più le immagini delle pagine
     setProcessedPages([]);
     setStudyContent(session.content);
+    setSessionTitle(session.content?.title || session.title || '');
     setCurrentSessionId(session.id);
     setChatHistory([]);
     setActiveTab('summary');

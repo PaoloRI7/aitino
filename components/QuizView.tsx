@@ -242,7 +242,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
     const playfulMessage = getPlayfulSVGMessage();
     
     const svgContent = `
-      <svg width="400" height="600" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
+      <svg width="400" height="650" viewBox="0 0 400 650" xmlns="http://www.w3.org/2000/svg">
         <!-- Background gradient con colori AiTino -->
         <defs>
           <linearGradient id="bgGradient" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -267,72 +267,88 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
         </defs>
         
         <!-- Background -->
-        <rect width="400" height="600" fill="url(#bgGradient)"/>
+        <rect width="400" height="650" fill="url(#bgGradient)"/>
         
         <!-- Stelle decorative con colori AiTino -->
         <g fill="#FEC703" opacity="0.8">
           <path d="M80 60 L85 70 L95 70 L87 77 L90 87 L80 82 L70 87 L73 77 L65 70 L75 70 Z"/>
           <path d="M320 80 L323 85 L328 85 L324 88 L326 93 L320 91 L314 93 L316 88 L312 85 L317 85 Z"/>
-          <path d="M60 480 L63 485 L68 485 L64 488 L66 493 L60 491 L54 493 L56 488 L52 485 L57 485 Z"/>
-          <path d="M340 500 L345 510 L355 510 L347 517 L350 527 L340 522 L330 527 L333 517 L325 510 L335 510 Z"/>
+          <path d="M60 530 L63 535 L68 535 L64 538 L66 543 L60 541 L54 543 L56 538 L52 535 L57 535 Z"/>
+          <path d="M340 550 L345 560 L355 560 L347 567 L350 577 L340 572 L330 577 L333 567 L325 560 L335 560 Z"/>
         </g>
         
         <!-- Elementi decorativi colorati -->
         <circle cx="50" cy="120" r="25" fill="#E9939F" opacity="0.6"/>
         <circle cx="350" cy="180" r="18" fill="#FEC703" opacity="0.7"/>
-        <circle cx="90" cy="520" r="20" fill="#ECEAE8" opacity="0.5"/>
+        <circle cx="90" cy="570" r="20" fill="#ECEAE8" opacity="0.5"/>
         
-        <!-- Logo AiTino stilizzato (dal SVG originale) -->
-        <g transform="translate(170, 30) scale(0.25)">
-          <ellipse cx="120" cy="100" rx="80" ry="60" fill="#664EA9"/>
-          <ellipse cx="100" cy="85" rx="10" ry="15" fill="#110F22"/>
-          <ellipse cx="140" cy="85" rx="10" ry="15" fill="#110F22"/>
-          <path d="M85 110 Q120 130 155 110" stroke="#110F22" stroke-width="4" fill="none"/>
-          <!-- Cappello magico -->
-          <polygon points="60,60 180,60 160,30 80,30" fill="#FEC703"/>
-          <circle cx="120" cy="40" r="5" fill="#E9939F"/>
+        <!-- Logo AiTino e brand -->
+        <g transform="translate(200, 50)">
+          <!-- Logo AiTino stilizzato -->
+          <g transform="translate(-30, -25) scale(0.3)">
+            <ellipse cx="100" cy="80" rx="60" ry="45" fill="#664EA9"/>
+            <ellipse cx="85" cy="70" rx="8" ry="12" fill="#110F22"/>
+            <ellipse cx="115" cy="70" rx="8" ry="12" fill="#110F22"/>
+            <path d="M75 90 Q100 105 125 90" stroke="#110F22" stroke-width="3" fill="none"/>
+            <!-- Cappello magico -->
+            <polygon points="50,50 150,50 135,25 65,25" fill="#FEC703"/>
+            <circle cx="100" cy="35" r="4" fill="#E9939F"/>
+          </g>
+          <!-- Brand name -->
+          <text x="30" y="0" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="24" font-weight="bold">
+            AiTINO
+          </text>
         </g>
         
+        ${sessionTitle ? `
+        <!-- Titolo della sessione -->
+        <rect x="30" y="120" width="340" height="50" rx="15" fill="rgba(255,255,255,0.15)" filter="url(#shadow)"/>
+        <text x="200" y="140" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="white" opacity="0.9">Sessione di Studio:</text>
+        <text x="200" y="160" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#FEC703" filter="url(#glow)">
+          ${sessionTitle.length > 45 ? sessionTitle.substring(0, 42) + '...' : sessionTitle}
+        </text>
+        ` : ''}
+        
         <!-- Main content card -->
-        <rect x="30" y="160" width="340" height="320" rx="25" fill="white" filter="url(#shadow)"/>
+        <rect x="30" y="${sessionTitle ? '190' : '160'}" width="340" height="320" rx="25" fill="white" filter="url(#shadow)"/>
         
         <!-- Decorazione interna -->
-        <rect x="40" y="170" width="320" height="4" rx="2" fill="#FEC703"/>
+        <rect x="40" y="${sessionTitle ? '200' : '170'}" width="320" height="4" rx="2" fill="#FEC703"/>
         
         <!-- Header -->
-        <text x="200" y="210" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#664EA9" filter="url(#glow)">Quiz Completato!</text>
-        <text x="200" y="240" text-anchor="middle" font-family="Arial, sans-serif" font-size="36">${emoji}</text>
+        <text x="200" y="${sessionTitle ? '240' : '210'}" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#664EA9" filter="url(#glow)">Quiz Completato!</text>
+        <text x="200" y="${sessionTitle ? '270' : '240'}" text-anchor="middle" font-family="Arial, sans-serif" font-size="36">${emoji}</text>
         
         <!-- Score -->
-        <text x="200" y="270" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#423B6B">Il tuo punteggio finale è:</text>
-        <text x="200" y="320" text-anchor="middle" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="url(#scoreGradient)">${firstAttemptScore} / ${totalQuestions}</text>
-        <text x="200" y="350" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="url(#scoreGradient)">(${percentage}%)</text>
+        <text x="200" y="${sessionTitle ? '300' : '270'}" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#423B6B">Il tuo punteggio finale è:</text>
+        <text x="200" y="${sessionTitle ? '350' : '320'}" text-anchor="middle" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="url(#scoreGradient)">${firstAttemptScore} / ${totalQuestions}</text>
+        <text x="200" y="${sessionTitle ? '380' : '350'}" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="url(#scoreGradient)">(${percentage}%)</text>
         
         <!-- Linea separatrice decorativa -->
-        <line x1="60" y1="370" x2="340" y2="370" stroke="#E9939F" stroke-width="2" opacity="0.6"/>
+        <line x1="60" y1="${sessionTitle ? '400' : '370'}" x2="340" y2="${sessionTitle ? '400' : '370'}" stroke="#E9939F" stroke-width="2" opacity="0.6"/>
         
         <!-- Stats con icone colorate -->
         <g fill="#2B2758" font-family="Arial, sans-serif" font-size="12">
-          <circle cx="80" cy="395" r="3" fill="#FEC703"/>
-          <text x="95" y="400">${firstAttemptScore} risposte corrette al primo tentativo</text>
+          <circle cx="80" cy="${sessionTitle ? '425' : '395'}" r="3" fill="#FEC703"/>
+          <text x="95" y="${sessionTitle ? '430' : '400'}">${firstAttemptScore} risposte corrette al primo tentativo</text>
           
           ${totalQuestions - firstAttemptScore > 0 ? `
-          <circle cx="80" cy="415" r="3" fill="#E9939F"/>
-          <text x="95" y="420">${totalQuestions - firstAttemptScore} domande ripetute fino alla risposta corretta</text>
+          <circle cx="80" cy="${sessionTitle ? '445' : '415'}" r="3" fill="#E9939F"/>
+          <text x="95" y="${sessionTitle ? '450' : '420'}">${totalQuestions - firstAttemptScore} domande ripetute fino alla risposta corretta</text>
           ` : ''}
           
-          <circle cx="80" cy="435" r="3" fill="#664EA9"/>
-          <text x="95" y="440">Totale domande: ${totalQuestions}</text>
+          <circle cx="80" cy="${sessionTitle ? '465' : '435'}" r="3" fill="#664EA9"/>
+          <text x="95" y="${sessionTitle ? '470' : '440'}">Totale domande: ${totalQuestions}</text>
         </g>
         
         <!-- Messaggio giocoso personalizzato con sfondo colorato -->
-        <rect x="30" y="440" width="340" height="40" rx="20" fill="#E9939F" opacity="0.9"/>
-        <text x="200" y="465" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="12" font-weight="bold">
+        <rect x="30" y="${sessionTitle ? '490' : '460'}" width="340" height="40" rx="20" fill="#E9939F" opacity="0.9"/>
+        <text x="200" y="${sessionTitle ? '515' : '485'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="12" font-weight="bold">
           ${playfulMessage.length > 60 ? playfulMessage.substring(0, 57) + '...' : playfulMessage}
         </text>
         
         <!-- Brand AiTino -->
-        <g transform="translate(200, 510)">
+        <g transform="translate(200, ${sessionTitle ? '560' : '530'})">
           <rect x="-90" y="-20" width="180" height="40" rx="20" fill="rgba(255,255,255,0.2)"/>
           <!-- Logo AiTino -->
           <g transform="translate(-80, -10) scale(0.2)">
@@ -350,10 +366,10 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
         </g>
         
         <!-- Frase promozionale -->
-        <text x="200" y="550" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" opacity="0.9">
+        <text x="200" y="${sessionTitle ? '600' : '570'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" opacity="0.9">
           Studia con Aitino e diventa un genio anche tu
         </text>
-        <text x="200" y="565" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" font-weight="bold" opacity="0.9">
+        <text x="200" y="${sessionTitle ? '615' : '585'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" font-weight="bold" opacity="0.9">
           www.aitino.it
         </text>
       </svg>
@@ -376,7 +392,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
         const img = new Image();
         
         canvas.width = 400;
-        canvas.height = 600;
+        canvas.height = 650;
         
         const svgUrl = URL.createObjectURL(svgBlob);
         

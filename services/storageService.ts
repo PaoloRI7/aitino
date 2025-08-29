@@ -103,7 +103,9 @@ export const saveSession = async (
 
   // Genera e carica l'audio del riassunto se non è già presente
   let updatedContent = { ...session.content };
-  if (session.content.summary && !session.content.audioUrl) {
+  if (session.content.summary && !session.content.audioUrl && session.id) {
+    // Salva l'audio su Supabase SOLO se la sessione ha già un ID definitivo
+    // Questo evita di creare file temporanei che occupano spazio inutilmente
     try {
       // Importa il voiceService dinamicamente per evitare dipendenze circolari
       const { voiceService } = await import('./voiceService');
@@ -114,8 +116,7 @@ export const saveSession = async (
       
       if (audioBlob && audioBlob.type !== 'text/plain') {
         // Solo se abbiamo un vero blob audio (non il fallback del browser)
-        const sessionIdForAudio = session.id || `temp_${Date.now()}`;
-        const audioUrl = await uploadSummaryAudio(user, audioBlob, sessionIdForAudio);
+        const audioUrl = await uploadSummaryAudio(user, audioBlob, session.id);
         updatedContent.audioUrl = audioUrl;
         console.log('[StorageService] Audio del riassunto salvato:', audioUrl);
       } else {
@@ -125,6 +126,8 @@ export const saveSession = async (
       console.warn('[StorageService] Impossibile generare/salvare audio del riassunto:', error);
       // Continua comunque con il salvataggio della sessione
     }
+  } else if (session.content.summary && !session.content.audioUrl && !session.id) {
+    console.log('[StorageService] Sessione senza ID definitivo - audio non salvato su Supabase per evitare file temporanei');
   }
 
   if (session.id) {

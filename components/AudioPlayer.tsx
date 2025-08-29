@@ -107,7 +107,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
         console.log('[AudioPlayer] Utilizzo audio salvato dalla sessione');
         setIsLoading(true);
         setIsGeneratingAudio(false);
-        await playWithExternalAPI(audioUrl);
+        await playWithExternalAPI(audioUrl, true); // true indica che è da sessione salvata
         return;
       }
 
@@ -234,7 +234,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
     }
   };
 
-  const playWithExternalAPI = async (audioUrl: string) => {
+  const playWithExternalAPI = async (audioUrl: string, isFromSavedSession: boolean = false) => {
     const audio = new Audio(audioUrl);
     audioRef.current = audio;
     
@@ -245,12 +245,42 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
       URL.revokeObjectURL(audioUrl);
     };
     
-    audio.onerror = () => {
+    audio.onerror = async () => {
       console.error('Errore durante la riproduzione audio API esterna');
       setIsPlaying(false);
       setIsPaused(false);
       setCurrentTime(0);
       URL.revokeObjectURL(audioUrl);
+      
+      // Se l'errore è su un audio salvato da sessione (probabilmente cancellato da Supabase),
+      // prova a rigenerare l'audio
+      if (isFromSavedSession) {
+        console.log('[AudioPlayer] Audio salvato non disponibile, tentativo di rigenerazione...');
+        try {
+          const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '');
+          
+          // Prova prima a rigenerare con l'API esterna
+          if (voiceService.isApiAvailable()) {
+            setIsGeneratingAudio(true);
+            setIsLoading(true);
+            const newAudioUrl = await voiceService.generateAudioUrl(cleanText);
+            if (newAudioUrl) {
+              console.log('[AudioPlayer] Audio rigenerato con successo');
+              await playWithExternalAPI(newAudioUrl, false); // Non è più da sessione salvata
+              return;
+            }
+          }
+          
+          // Se l'API non è disponibile, usa la sintesi del browser
+          console.log('[AudioPlayer] Fallback a sintesi browser per audio rigenerato');
+          await playWithBrowserSynthesis(cleanText);
+        } catch (regenerationError) {
+          console.error('[AudioPlayer] Errore nella rigenerazione audio:', regenerationError);
+          // Reset degli stati in caso di errore
+          setIsLoading(false);
+          setIsGeneratingAudio(false);
+        }
+      }
     };
     
     // Aggiungi listener per aggiornare la posizione corrente
