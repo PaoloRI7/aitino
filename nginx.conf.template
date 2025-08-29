@@ -9,65 +9,61 @@ server {
   # --- PROXY API VOCALE (va prima del catch-all!)
   location = /api/voice {
     proxy_http_version 1.1;
-
-    # Upstream finale (endpoint reale)
-    # Nota: usiamo direttamente /speak qui, così non servono rewrite.
     proxy_pass https://paolo-voice.spg0lb.easypanel.host/speak;
-
-    # Metodo e header essenziali
     proxy_method POST;
     proxy_set_header Host paolo-voice.spg0lb.easypanel.host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
-
-    # Content-Type JSON in uscita verso upstream (opzionale ma chiaro)
     proxy_set_header Content-Type application/json;
-
-    # >>> Basic Auth dalla variabile generata nel docker-entrypoint
     proxy_set_header Authorization "Basic $voice_api_auth";
-
-    # Se l'upstream impiega molto (TTS), allunga i timeout se necessario
     proxy_connect_timeout 30s;
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
   }
 
-  # --- MIME types configuration (DEVE ESSERE PRIMA delle location)
-  location ~* \.png$ {
-    add_header Content-Type "image/png" always;
+  # --- IMPORTANTE: Configurazione MIME types specifica per immagini PWA
+  location ~* \.(png)$ {
     expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header Content-Disposition "inline";
+    add_header Cache-Control "public, immutable" always;
+    add_header Content-Type "image/png" always;
+    add_header Content-Disposition "inline" always;
     try_files $uri =404;
   }
   
   location ~* \.(jpg|jpeg)$ {
-    add_header Content-Type "image/jpeg" always;
     expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header Content-Disposition "inline";
+    add_header Cache-Control "public, immutable" always;
+    add_header Content-Type "image/jpeg" always;
+    add_header Content-Disposition "inline" always;
     try_files $uri =404;
   }
   
-  location ~* \.svg$ {
-    add_header Content-Type "image/svg+xml" always;
+  location ~* \.(svg)$ {
     expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header Content-Disposition "inline";
+    add_header Cache-Control "public, immutable" always;
+    add_header Content-Type "image/svg+xml" always;
+    add_header Content-Disposition "inline" always;
     try_files $uri =404;
   }
 
-  # --- Altri file statici
-  location ~* \.(css|js)$ {
+  # --- Altri file statici (senza duplicare js!)
+  location ~* \.(css)$ {
     expires 1y;
-    add_header Cache-Control "public, immutable";
+    add_header Cache-Control "public, immutable" always;
+    try_files $uri =404;
+  }
+
+  location ~* \.(js)$ {
+    expires 1y;
+    add_header Cache-Control "public, immutable" always;
+    add_header Content-Type "application/javascript" always;
     try_files $uri =404;
   }
 
   location ~* \.(ico|gif|woff|woff2|ttf|eot)$ {
     expires 1y;
-    add_header Cache-Control "public, immutable";
+    add_header Cache-Control "public, immutable" always;
     try_files $uri =404;
   }
 
