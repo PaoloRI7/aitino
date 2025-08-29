@@ -1,9 +1,41 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
+      plugins: [
+        VitePWA({
+          registerType: 'autoUpdate',
+          workbox: {
+            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}']
+          },
+          includeAssets: ['favicon.png', 'media/*.png', 'media/*.svg'],
+          manifest: {
+            name: 'AiTino - Assistente Magico per lo Studio',
+            short_name: 'AiTino',
+            description: 'Un assistente magico che trasforma i tuoi appunti in strumenti di studio interattivi con quiz, flashcard e riassunti.',
+            theme_color: '#14b8a6',
+            background_color: '#ffffff',
+            display: 'standalone',
+            scope: '/',
+            start_url: '/',
+            icons: [
+              {
+                src: '/media/favicon.png',
+                sizes: '192x192',
+                type: 'image/png'
+              },
+              {
+                src: '/media/logo_aitino.png',
+                sizes: '512x512',
+                type: 'image/png'
+              }
+            ]
+          }
+        })
+      ],
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)

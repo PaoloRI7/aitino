@@ -17,7 +17,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AiTino</title>
+  <meta name="description" content="Un assistente magico che trasforma i tuoi appunti in strumenti di studio interattivi con quiz, flashcard e riassunti.">
+  <meta name="theme-color" content="#14b8a6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AiTino">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="icon" type="image/png" href="/media/favicon.png">
+  <link rel="apple-touch-icon" href="/media/favicon.png">
+  <link rel="manifest" href="/manifest.json">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -172,5 +180,19 @@
   <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
   <script async src="https://docs.opencv.org/4.9.0/opencv.js" onload="window.cv?.['onRuntimeInitialized']?.()"></script>
+  <script>
+    // Register service worker for PWA functionality
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then((registration) => {
+            console.log('SW registered: ', registration);
+          })
+          .catch((registrationError) => {
+            console.log('SW registration failed: ', registrationError);
+          });
+      });
+    }
+  </script>
 </body>
 </html>
