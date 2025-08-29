@@ -59,6 +59,8 @@ export default defineConfig(({ mode }) => {
           '@': path.resolve(__dirname, '.'),
         }
       },
+      // Assicurati che le immagini vengano copiate correttamente
+      assetsInclude: ['**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.svg'],
       server: {
         proxy: {
           '/api/voice': {

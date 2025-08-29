@@ -27,14 +27,14 @@ server {
     # >>> Basic Auth dalla variabile generata nel docker-entrypoint
     proxy_set_header Authorization "Basic $voice_api_auth";
 
-    # Se l’upstream impiega molto (TTS), allunga i timeout se necessario
+    # Se l'upstream impiega molto (TTS), allunga i timeout se necessario
     proxy_connect_timeout 30s;
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
   }
 
-  # --- Servizio specifico per icone PWA PNG
-  location ~* ^/media/.*\.png$ {
+  # --- MIME types configuration (DEVE ESSERE PRIMA delle location)
+  location ~* \.png$ {
     add_header Content-Type "image/png" always;
     expires 1y;
     add_header Cache-Control "public, immutable";
@@ -42,8 +42,7 @@ server {
     try_files $uri =404;
   }
   
-  # --- Servizio per altre immagini nella cartella media
-  location ~* ^/media/.*\.(jpg|jpeg)$ {
+  location ~* \.(jpg|jpeg)$ {
     add_header Content-Type "image/jpeg" always;
     expires 1y;
     add_header Cache-Control "public, immutable";
@@ -51,47 +50,33 @@ server {
     try_files $uri =404;
   }
   
-  location ~* ^/media/.*\.svg$ {
+  location ~* \.svg$ {
     add_header Content-Type "image/svg+xml" always;
     expires 1y;
     add_header Cache-Control "public, immutable";
     add_header Content-Disposition "inline";
     try_files $uri =404;
   }
-  
-  # --- Servizio file statici generici dalla cartella media
-  location /media/ {
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header Content-Disposition "inline";
-    try_files $uri =404;
-  }
 
-  # --- Servizio file statici con cache headers appropriati
-  location ~* \.(svg|png|jpg|jpeg|gif|ico|css|js)$ {
+  # --- Altri file statici
+  location ~* \.(css|js)$ {
     expires 1y;
     add_header Cache-Control "public, immutable";
     try_files $uri =404;
   }
 
-  # --- Catch-all per SPA
+  location ~* \.(ico|gif|woff|woff2|ttf|eot)$ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    try_files $uri =404;
+  }
+
+  # --- Catch-all per SPA (DEVE ESSERE L'ULTIMO!)
   location / {
     try_files $uri $uri/ /index.html;
   }
 
-  # (Facoltativo) MIME types extra
-  types {
-    text/html                             html htm shtml;
-    text/css                              css;
-    text/xml                              xml;
-    text/javascript                       js;
-    application/javascript                js;
-    application/json                      json;
-    application/xml+rss                   rss;
-    image/svg+xml                         svg svgz;
-  }
-
-  # Security headers (ok tenerli)
+  # Security headers
   add_header X-Frame-Options "SAMEORIGIN" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-XSS-Protection "1; mode=block" always;
