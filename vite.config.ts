@@ -9,11 +9,10 @@ export default defineConfig(({ mode }) => {
         VitePWA({
           registerType: 'prompt',
           injectRegister: false,
-          strategies: 'injectManifest',
-          srcDir: 'public',
-          filename: 'sw.js',
+          strategies: 'generateSW',
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+            navigateFallback: '/index.html',
             runtimeCaching: [
               {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -23,9 +22,29 @@ export default defineConfig(({ mode }) => {
                   expiration: {
                     maxEntries: 10,
                     maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-                  },
-                  cacheKeyWillBeUsed: async ({ request }) => {
-                    return `${request.url}?${Date.now()}`;
+                  }
+                }
+              },
+              {
+                urlPattern: /\.(js|css|html)$/,
+                handler: 'NetworkFirst',
+                options: {
+                  cacheName: 'app-cache',
+                  networkTimeoutSeconds: 3,
+                  expiration: {
+                    maxEntries: 50,
+                    maxAgeSeconds: 60 * 60 * 24 // 1 day
+                  }
+                }
+              },
+              {
+                urlPattern: /\.(png|jpg|jpeg|svg|gif|webp)$/,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'images-cache',
+                  expiration: {
+                    maxEntries: 100,
+                    maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
                   }
                 }
               }
