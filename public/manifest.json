@@ -1,9 +1,11 @@
 {
+  "id": "com.aitino.app",
   "name": "AiTino - Assistente Magico per lo Studio",
   "short_name": "AiTino",
   "description": "Un assistente magico che trasforma i tuoi appunti in strumenti di studio interattivi con quiz, flashcard e riassunti.",
   "start_url": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#ffffff",
   "theme_color": "#14b8a6",
   "orientation": "portrait-primary",
@@ -12,16 +14,28 @@
   "categories": ["education", "productivity", "utilities"],
   "icons": [
     {
-      "src": "/media/favicon.png",
+      "src": "/media/pwa_icon_192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/media/logo_aitino.png",
+      "src": "/media/pwa_icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/media/pwa_icon_512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/media/pwa_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "screenshots": [
