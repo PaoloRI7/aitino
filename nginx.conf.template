@@ -33,6 +33,13 @@ server {
     proxy_send_timeout 300s;
   }
 
+  # --- Servizio file statici dalla cartella media
+  location /media/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    try_files $uri =404;
+  }
+
   # --- Servizio file statici con cache headers appropriati
   location ~* \.(svg|png|jpg|jpeg|gif|ico|css|js)$ {
     expires 1y;
