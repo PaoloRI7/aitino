@@ -33,34 +33,37 @@ server {
     proxy_send_timeout 300s;
   }
 
-  # --- Servizio file statici dalla cartella media con MIME types corretti
+  # --- Servizio specifico per icone PWA PNG
+  location ~* ^/media/.*\.png$ {
+    add_header Content-Type "image/png" always;
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    add_header Content-Disposition "inline";
+    try_files $uri =404;
+  }
+  
+  # --- Servizio per altre immagini nella cartella media
+  location ~* ^/media/.*\.(jpg|jpeg)$ {
+    add_header Content-Type "image/jpeg" always;
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    add_header Content-Disposition "inline";
+    try_files $uri =404;
+  }
+  
+  location ~* ^/media/.*\.svg$ {
+    add_header Content-Type "image/svg+xml" always;
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    add_header Content-Disposition "inline";
+    try_files $uri =404;
+  }
+  
+  # --- Servizio file statici generici dalla cartella media
   location /media/ {
     expires 1y;
     add_header Cache-Control "public, immutable";
     add_header Content-Disposition "inline";
-    
-    # Forza Content-Type corretto per le icone PWA
-    location ~* \.png$ {
-      add_header Content-Type "image/png" always;
-      expires 1y;
-      add_header Cache-Control "public, immutable";
-      add_header Content-Disposition "inline";
-    }
-    
-    location ~* \.(jpg|jpeg)$ {
-      add_header Content-Type "image/jpeg" always;
-      expires 1y;
-      add_header Cache-Control "public, immutable";
-      add_header Content-Disposition "inline";
-    }
-    
-    location ~* \.svg$ {
-      add_header Content-Type "image/svg+xml" always;
-      expires 1y;
-      add_header Cache-Control "public, immutable";
-      add_header Content-Disposition "inline";
-    }
-    
     try_files $uri =404;
   }
 
