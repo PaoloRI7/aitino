@@ -594,7 +594,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
       const shareUrl = `${window.location.origin}${window.location.pathname}?session=${currentSessionId}`;
       
       // Testo coinvolgente e giocoso per la condivisione
-      const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
+      const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}`;
 
       if (navigator.share) {
         await navigator.share({
@@ -666,7 +666,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
       const shareUrl = `${window.location.origin}${window.location.pathname}?session=${sessionId}`;
       
       // Testo coinvolgente e giocoso per la condivisione
-      const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
+      const shareText = `🎓✨ Ehi! Ho appena creato "${sessionTitle}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}`;
 
       if (navigator.share) {
         await navigator.share({

@@ -141,7 +141,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       await saveSession(user, updatedSession);
       
       const shareUrl = `${window.location.origin}${window.location.pathname}?session=${session.id}`;
-      const shareText = `🎓✨ Ehi! Ho appena creato "${session.title}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}\n\n#AiTino #StudioSmart #Apprendimento`;
+      const shareText = `🎓✨ Ehi! Ho appena creato "${session.title}" su AiTino e penso che potrebbe aiutarti tantissimo! 📚\n\n🚀 Con AiTino puoi studiare più velocemente grazie a:\n• Riassunti automatici intelligenti\n• Quiz personalizzati\n• Flashcard interattive\n• Mappe mentali\n\n💡 Clicca qui e scopri come rendere lo studio più facile e divertente: ${shareUrl}`;
       
       if (navigator.share) {
         await navigator.share({
