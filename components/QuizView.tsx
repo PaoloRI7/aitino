@@ -284,28 +284,19 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
         
         <!-- Logo AiTino e brand -->
         <g transform="translate(200, 50)">
-          <!-- Logo AiTino stilizzato -->
-          <g transform="translate(-30, -25) scale(0.3)">
-            <ellipse cx="100" cy="80" rx="60" ry="45" fill="#664EA9"/>
-            <ellipse cx="85" cy="70" rx="8" ry="12" fill="#110F22"/>
-            <ellipse cx="115" cy="70" rx="8" ry="12" fill="#110F22"/>
-            <path d="M75 90 Q100 105 125 90" stroke="#110F22" stroke-width="3" fill="none"/>
-            <!-- Cappello magico -->
-            <polygon points="50,50 150,50 135,25 65,25" fill="#FEC703"/>
-            <circle cx="100" cy="35" r="4" fill="#E9939F"/>
-          </g>
+          <!-- Logo AiTino da file PNG -->
+          <image x="-25" y="-25" width="50" height="50" href="/media/logo_aitino_header.png"/>
           <!-- Brand name -->
-          <text x="30" y="0" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="24" font-weight="bold">
+          <text x="0" y="40" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="24" font-weight="bold">
             AiTINO
           </text>
         </g>
         
         ${sessionTitle ? `
         <!-- Titolo della sessione -->
-        <rect x="30" y="120" width="340" height="50" rx="15" fill="rgba(255,255,255,0.15)" filter="url(#shadow)"/>
-        <text x="200" y="140" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="white" opacity="0.9">Sessione di Studio:</text>
-        <text x="200" y="160" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#FEC703" filter="url(#glow)">
-          ${sessionTitle.length > 45 ? sessionTitle.substring(0, 42) + '...' : sessionTitle}
+        <rect x="30" y="120" width="340" height="40" rx="15" fill="rgba(255,255,255,0.15)" filter="url(#shadow)"/>
+        <text x="200" y="145" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#FEC703" filter="url(#glow)">
+          ${sessionTitle.length > 40 ? sessionTitle.substring(0, 37) + '...' : sessionTitle}
         </text>
         ` : ''}
         
@@ -347,29 +338,13 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
           ${playfulMessage.length > 60 ? playfulMessage.substring(0, 57) + '...' : playfulMessage}
         </text>
         
-        <!-- Brand AiTino -->
-        <g transform="translate(200, ${sessionTitle ? '560' : '530'})">
-          <rect x="-90" y="-20" width="180" height="40" rx="20" fill="rgba(255,255,255,0.2)"/>
-          <!-- Logo AiTino -->
-          <g transform="translate(-80, -10) scale(0.2)">
-            <ellipse cx="60" cy="50" rx="40" ry="30" fill="#664EA9"/>
-            <ellipse cx="50" cy="42" rx="5" ry="7" fill="#110F22"/>
-            <ellipse cx="70" cy="42" rx="5" ry="7" fill="#110F22"/>
-            <path d="M42 55 Q60 65 78 55" stroke="#110F22" stroke-width="2" fill="none"/>
-            <!-- Cappello magico -->
-            <polygon points="30,30 90,30 80,15 40,15" fill="#FEC703"/>
-            <circle cx="60" cy="20" r="2" fill="#E9939F"/>
-          </g>
-          <text x="15" y="0" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="20" font-weight="bold">
-            AiTINO
-          </text>
-        </g>
+
         
         <!-- Frase promozionale -->
-        <text x="200" y="${sessionTitle ? '600' : '570'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" opacity="0.9">
+        <text x="200" y="${sessionTitle ? '580' : '550'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="12" opacity="0.9">
           Studia con Aitino e diventa un genio anche tu
         </text>
-        <text x="200" y="${sessionTitle ? '615' : '585'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="10" font-weight="bold" opacity="0.9">
+        <text x="200" y="${sessionTitle ? '600' : '570'}" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="16" font-weight="bold" opacity="0.9">
           www.aitino.it
         </text>
       </svg>
@@ -510,12 +485,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
             <p data-testid="quiz-score" className="text-5xl font-extrabold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-2">{firstAttemptScore} / {quiz.length}</p>
             <p data-testid="quiz-percentage" className="text-xl font-bold bg-gradient-to-br from-green-400 to-teal-500 bg-clip-text text-transparent mb-4">({percentage}%)</p>
             
-            {/* Messaggio giocoso con argomento */}
-            <div className="bg-gradient-to-r from-purple-100 to-pink-100 rounded-xl p-4 mb-4 border-2 border-purple-200">
-                <p className="text-lg font-semibold text-purple-800 leading-relaxed">
-                    {getPlayfulMessage()}
-                </p>
-            </div>
+
             
             <p className="text-xs text-slate-400 mt-2 border-t border-slate-200 pt-2">
               Studia con Aitino e diventa un genio anche tu - www.aitino.it
@@ -530,10 +500,12 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
             </button>
             <button
                 onClick={handleShare}
-                className="p-4 bg-slate-200 text-slate-700 font-bold rounded-full shadow-lg hover:bg-slate-300 transition-all transform hover:scale-105"
-                aria-label="Condividi risultato"
+                className="px-8 py-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold rounded-full shadow-xl shadow-purple-500/30 hover:shadow-2xl hover:from-purple-600 hover:to-pink-600 transition-all transform hover:-translate-y-1 hover:scale-105 animate-pulse"
             >
-                <ShareIcon className="w-6 h-6" />
+                <div className="flex items-center gap-2">
+                    <ShareIcon className="w-5 h-5" />
+                    <span>Condividi con gli Amici</span>
+                </div>
             </button>
         </div>
       </div>
