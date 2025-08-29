@@ -1,5 +1,5 @@
 import React from 'react';
-import { LibraryIcon, InfoIcon, PlusCircleIcon, LogOutIcon, LogInIcon, UserPlusIcon } from './IconComponents';
+import { LibraryIcon, InfoIcon, PlusCircleIcon, LogOutIcon, LogInIcon, UserPlusIcon, RotateCwIcon } from './IconComponents';
 import { useAuth } from './AuthContext';
 
 interface UserMenuProps {
@@ -15,6 +15,12 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onNavigate, onNewSession, on
     
     const handleLogoutClick = () => {
         onLogoutConfirm();
+        onClose();
+    };
+
+    const handleAppRefresh = () => {
+        // Forza l'aggiornamento dell'app bypassando la cache
+        window.location.reload();
         onClose();
     };
 
@@ -39,6 +45,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onNavigate, onNewSession, on
                             <InfoIcon className="w-5 h-5 text-slate-500"/>
                             <span>Crediti</span>
                         </button>
+                        <button onClick={handleAppRefresh} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+                            <RotateCwIcon className="w-5 h-5 text-slate-500"/>
+                            <span>Aggiornamento</span>
+                        </button>
                     </nav>
                     <div className="my-1 border-t border-slate-100" />
                     <button onClick={handleLogoutClick} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors">
@@ -60,6 +70,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onNavigate, onNewSession, on
                     <button onClick={() => onNavigate('credits')} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
                         <InfoIcon className="w-5 h-5 text-slate-500"/>
                         <span>Crediti</span>
+                    </button>
+                    <button onClick={handleAppRefresh} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+                        <RotateCwIcon className="w-5 h-5 text-slate-500"/>
+                        <span>Aggiornamento</span>
                     </button>
                 </nav>
            )}

@@ -491,13 +491,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
               Studia con Aitino e diventa un genio anche tu - www.aitino.it
             </p>
         </div>
-        <div className="flex items-center gap-4 mt-4">
-            <button
-                onClick={handleRestart}
-                className="px-8 py-3 bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1"
-            >
-                Riprova il Quiz
-            </button>
+        <div className="flex flex-col items-center gap-3 mt-4">
             <button
                 onClick={handleShare}
                 className="px-8 py-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold rounded-full shadow-xl shadow-purple-500/30 hover:shadow-2xl hover:from-purple-600 hover:to-pink-600 transition-all transform hover:-translate-y-1 hover:scale-105 animate-pulse"
@@ -506,6 +500,12 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
                     <ShareIcon className="w-5 h-5" />
                     <span>Condividi con gli Amici</span>
                 </div>
+            </button>
+            <button
+                onClick={handleRestart}
+                className="px-8 py-3 bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1"
+            >
+                Riprova il Quiz
             </button>
         </div>
       </div>
