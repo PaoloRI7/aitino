@@ -33,20 +33,32 @@ server {
     proxy_send_timeout 300s;
   }
 
-  # --- Servizio file statici dalla cartella media
+  # --- Servizio file statici dalla cartella media con MIME types corretti
   location /media/ {
     expires 1y;
     add_header Cache-Control "public, immutable";
+    add_header Content-Disposition "inline";
     
-    # Imposta Content-Type corretto per le immagini
-    location ~* \.(png)$ {
-      add_header Content-Type image/png;
+    # Forza Content-Type corretto per le icone PWA
+    location ~* \.png$ {
+      add_header Content-Type "image/png" always;
+      expires 1y;
+      add_header Cache-Control "public, immutable";
+      add_header Content-Disposition "inline";
     }
+    
     location ~* \.(jpg|jpeg)$ {
-      add_header Content-Type image/jpeg;
+      add_header Content-Type "image/jpeg" always;
+      expires 1y;
+      add_header Cache-Control "public, immutable";
+      add_header Content-Disposition "inline";
     }
-    location ~* \.(svg)$ {
-      add_header Content-Type image/svg+xml;
+    
+    location ~* \.svg$ {
+      add_header Content-Type "image/svg+xml" always;
+      expires 1y;
+      add_header Cache-Control "public, immutable";
+      add_header Content-Disposition "inline";
     }
     
     try_files $uri =404;
