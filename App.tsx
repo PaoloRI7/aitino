@@ -120,6 +120,39 @@ export default function App() {
     };
   }, []);
 
+  // Gestione aggiornamenti Service Worker
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js')
+        .then((registration) => {
+          console.log('Service Worker registrato:', registration);
+          
+          // Controlla aggiornamenti ogni 30 secondi
+          setInterval(() => {
+            registration.update();
+          }, 30000);
+          
+          // Gestisce nuovi service worker in attesa
+          registration.addEventListener('updatefound', () => {
+            const newWorker = registration.installing;
+            if (newWorker) {
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  // Nuovo service worker disponibile, ricarica la pagina
+                  if (confirm('È disponibile una nuova versione dell\'app. Vuoi ricaricare per ottenerla?')) {
+                    window.location.reload();
+                  }
+                }
+              });
+            }
+          });
+        })
+        .catch((error) => {
+          console.error('Errore registrazione Service Worker:', error);
+        });
+    }
+  }, []);
+
   // Recupero automatico della sessione al caricamento
   useEffect(() => {
     const savedSession = loadCurrentSession();

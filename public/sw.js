@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aitino-v1';
+const CACHE_NAME = 'aitino-v2';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -43,42 +43,78 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch event - serve from cache, fallback to network
+// Fetch event - network first for app files, cache first for assets
 self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        // Cache hit - return response
-        if (response) {
-          return response;
-        }
-
-        return fetch(event.request).then(
-          (response) => {
-            // Check if we received a valid response
-            if (!response || response.status !== 200 || response.type !== 'basic') {
-              return response;
-            }
-
-            // Clone the response
+  const url = new URL(event.request.url);
+  
+  // Network-first strategy for app files (HTML, JS, CSS)
+  if (url.pathname.endsWith('.html') || 
+      url.pathname.endsWith('.js') || 
+      url.pathname.endsWith('.css') || 
+      url.pathname === '/' ||
+      url.pathname.includes('/assets/')) {
+    
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          // Check if we received a valid response
+          if (response && response.status === 200 && response.type === 'basic') {
+            // Clone and cache the response
             const responseToCache = response.clone();
-
             caches.open(CACHE_NAME)
               .then((cache) => {
                 cache.put(event.request, responseToCache);
               });
-
+          }
+          return response;
+        })
+        .catch(() => {
+          // Network failed, try cache
+          return caches.match(event.request)
+            .then((cachedResponse) => {
+              if (cachedResponse) {
+                return cachedResponse;
+              }
+              // If both fail and it's a document, show offline page
+              if (event.request.destination === 'document') {
+                return caches.match('/');
+              }
+              throw new Error('No cached version available');
+            });
+        })
+    );
+  } else {
+    // Cache-first strategy for static assets (images, fonts, etc.)
+    event.respondWith(
+      caches.match(event.request)
+        .then((response) => {
+          if (response) {
             return response;
           }
-        );
-      })
-      .catch(() => {
-        // If both cache and network fail, show offline page
-        if (event.request.destination === 'document') {
-          return caches.match('/');
-        }
-      })
-  );
+          
+          return fetch(event.request).then(
+            (response) => {
+              if (!response || response.status !== 200 || response.type !== 'basic') {
+                return response;
+              }
+              
+              const responseToCache = response.clone();
+              caches.open(CACHE_NAME)
+                .then((cache) => {
+                  cache.put(event.request, responseToCache);
+                });
+              
+              return response;
+            }
+          );
+        })
+        .catch(() => {
+          if (event.request.destination === 'document') {
+            return caches.match('/');
+          }
+        })
+    );
+  }
 });
 
 // Handle background sync
