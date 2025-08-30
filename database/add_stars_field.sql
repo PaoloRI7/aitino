@@ -35,7 +35,7 @@ BEGIN
     NEW.updated_at = NOW();
     RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$ language 'plpgsql' SECURITY DEFINER;
 
 -- Trigger per aggiornare automaticamente updated_at
 CREATE TRIGGER update_user_profiles_updated_at
@@ -51,7 +51,7 @@ BEGIN
     VALUES (NEW.id, 0);
     RETURN NEW;
 END;
-$$ language 'plpgsql';
+$$ language 'plpgsql' SECURITY DEFINER;
 
 -- Trigger per creare automaticamente il profilo alla registrazione
 CREATE TRIGGER create_profile_on_signup
