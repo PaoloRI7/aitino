@@ -11,11 +11,27 @@ if (!rootElement) {
 // Force update when new service worker takes control
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    // Evita loop di reload: ricarica una sola volta
     if (!sessionStorage.getItem('sw-refreshed')) {
       sessionStorage.setItem('sw-refreshed', '1');
       window.location.reload();
     }
+  });
+
+  // Emergency cleanup: unregister legacy service workers (e.g., '/sw.js')
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    const legacyRegs = registrations.filter((reg) => {
+      const url = reg?.active?.scriptURL || reg?.installing?.scriptURL || reg?.waiting?.scriptURL || '';
+      return url.endsWith('/sw.js');
+    });
+    if (legacyRegs.length > 0 && !sessionStorage.getItem('sw-legacy-cleaned')) {
+      Promise.all(legacyRegs.map((reg) => reg.unregister())).then(() => {
+        sessionStorage.setItem('sw-legacy-cleaned', '1');
+        // Dopo l'unregister, ricarichiamo per permettere al nuovo SW (iniettato da VitePWA) di prendere controllo
+        window.location.reload();
+      });
+    }
+  }).catch(() => {
+    // Ignora eventuali errori di enumerazione SW
   });
 }
 

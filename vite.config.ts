@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
         VitePWA({
           registerType: 'autoUpdate',
           injectRegister: 'auto',
+          filename: 'sw-v2.js',
           strategies: 'generateSW',
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
