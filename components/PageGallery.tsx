@@ -14,18 +14,18 @@ export const PageGallery: React.FC<PageGalleryProps> = ({ pages, onFileSelect, o
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleAddClick = () => {
-    if (pages.length >= 4) return;
+    if (pages.length >= 10) return;
     fileInputRef.current?.click();
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0] && pages.length < 4) {
+    if (e.target.files && e.target.files[0] && pages.length < 10) {
       onFileSelect(e.target.files[0]);
       e.target.value = ''; 
     }
   };
 
-  const isAtLimit = pages.length >= 4;
+  const isAtLimit = pages.length >= 10;
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -88,7 +88,7 @@ export const PageGallery: React.FC<PageGalleryProps> = ({ pages, onFileSelect, o
           <div className="text-center text-slate-500">
             <div className="text-2xl mb-2">📚</div>
             <span className="text-sm font-medium">Limite raggiunto</span>
-            <div className="text-xs text-slate-400 mt-1">Max 4 pagine</div>
+            <div className="text-xs text-slate-400 mt-1">Max 10 pagine</div>
           </div>
         </div>
       )}
