@@ -180,19 +180,6 @@
   <div id="root"></div>
   <script type="module" src="/index.tsx"></script>
   <script async src="https://docs.opencv.org/4.9.0/opencv.js" onload="window.cv?.['onRuntimeInitialized']?.()"></script>
-  <script>
-    // Register service worker for PWA functionality
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
-          .then((registration) => {
-            console.log('SW registered: ', registration);
-          })
-          .catch((registrationError) => {
-            console.log('SW registration failed: ', registrationError);
-          });
-      });
-    }
-  </script>
+  <!-- Service worker registration gestita automaticamente dal plugin VitePWA (injectRegister: 'auto') -->
 </body>
 </html>

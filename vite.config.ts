@@ -7,12 +7,15 @@ export default defineConfig(({ mode }) => {
     return {
       plugins: [
         VitePWA({
-          registerType: 'prompt',
-          injectRegister: false,
+          registerType: 'autoUpdate',
+          injectRegister: 'auto',
           strategies: 'generateSW',
           workbox: {
             globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
             navigateFallback: '/index.html',
+            clientsClaim: true,
+            skipWaiting: true,
+            cleanupOutdatedCaches: true,
             runtimeCaching: [
               {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
