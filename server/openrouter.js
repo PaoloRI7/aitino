@@ -4,11 +4,17 @@ import { parseStudy, STUDY_PROMPT } from "./schemas.js";
 
 const API = "https://openrouter.ai/api/v1";
 export const DEFAULT_MODELS = {
+  // Free pools are shared and often rate-limited upstream: the most reliable
+  // families go first, and the retry loop falls through the rest when needed.
   text: [
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-lightning:free",
     "prime-intellect/intellect-4:free",
     "z-ai/glm-5.3:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
     "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "recursive/flint-v1.1:free",
+    "liquid/lfm-3-1.7b:free",
   ],
   vision: [
     "nvidia/nemotron-3.5-super-vl:free",
@@ -47,7 +53,7 @@ export class OpenRouter {
     store,
     fetcher = fetch,
     models = DEFAULT_MODELS,
-    maxAttempts = 2,
+    maxAttempts = 4,
   }) {
     this.key = key;
     this.store = store;

@@ -58,7 +58,8 @@ e backup; non usare `supabase start` come installazione di produzione.
 
 - Solo varianti `:free`, filtrate sul catalogo attuale e sulle modalita richieste.
 - Ordine di preferenza configurabile per testo, immagini e TTS.
-- Massimo due tentativi per operazione; nessun retry automatico nel browser.
+- Massimo quattro tentativi per operazione sui modelli gratuiti; nessun retry
+  automatico nel browser.
 - Budget unico persistente di 45 tentativi ogni 24 ore scorrevoli, 15/minuto e
   12 per utente. I tentativi falliti consumano budget.
 - Cache per utente, deduplicazione e due operazioni simultanee al massimo.

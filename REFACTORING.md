@@ -64,7 +64,7 @@ esplicitamente `:free` con output MP3. Nessun fallback verso ID a pagamento.
 Il budget predefinito e di 45 tentativi nelle ultime 24 ore, 15 al minuto e 12
 per utente. E unico per testo, immagini e audio. Le richieste fallite contano.
 La finestra scorrevole evita di supporre un orario di reset del provider.
-Un massimo di due tentativi per operazione, cooldown per modello, cache,
+Un massimo di quattro tentativi per operazione, cooldown per modello, cache,
 deduplicazione e limite di concorrenza evitano raffiche di retry.
 
 La generazione produce riassunto, flashcard e quiz insieme. Per il testo incollato

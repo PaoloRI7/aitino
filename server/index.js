@@ -41,7 +41,7 @@ const router = new OpenRouter({
   key: process.env.OPENROUTER_API_KEY,
   store,
   models: configuredModels,
-  maxAttempts: integer("AI_MAX_ATTEMPTS", 2, 3),
+  maxAttempts: integer("AI_MAX_ATTEMPTS", 4, 6),
 });
 const supabaseUrl = process.env.SUPABASE_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY;
