@@ -1,14 +1,13 @@
 # Stack per il deploy su aaPanel (modulo Docker -> Compose).
 # L'immagine e' gia' costruita da GitHub Actions e pubblicata su GHCR.
 #
-# 1) Sostituisci OWNER con il tuo utente GitHub (minuscolo).
-# 2) Copia questo file sul server e crea accanto un file `.env` con i valori
+# 1) Copia questo file sul server e crea accanto un file `.env` con i valori
 #    elencati nel DEPLOYMENT.md (le ${...} qui sotto li leggono da li').
-# 3) In aaPanel: Docker -> Compose -> aggiungi progetto incollando questo YAML.
+# 2) In aaPanel: Docker -> Compose -> aggiungi progetto incollando questo YAML.
 
 services:
   aitino:
-    image: ghcr.io/OWNER/aitino:latest
+    image: ghcr.io/paolori7/aitino:latest
     container_name: aitino
     restart: unless-stopped
     ports:

@@ -54,8 +54,7 @@ GitHub → repo → **Settings → Secrets and variables → Actions → Variabl
 ## Passo 3 — Verifica la build su GHCR
 
 1. GitHub → tab **Actions**: il workflow *Publish container image* deve diventare verde.
-2. Viene pubblicata l'immagine `ghcr.io/OWNER/aitino:latest` (sostituisci `OWNER`
-   con il tuo utente GitHub, **tutto minuscolo**).
+2. Viene pubblicata l'immagine `ghcr.io/paolori7/aitino:latest`.
 3. GitHub → profilo → **Packages**: apri il pacchetto `aitino` → *Package settings*
    → **Visibility: Public** (così aaPanel può scaricarlo senza login).
    In alternativa lascialo privato e accedi a GHCR dal server con un Personal Access Token.
@@ -63,7 +62,7 @@ GitHub → repo → **Settings → Secrets and variables → Actions → Variabl
 ## Passo 4 — Avvia il container su aaPanel
 
 1. Sul server crea una cartella (es. `/www/wwwroot/aitino`) e copiaci due file:
-   - [docker-compose.yml](file:///c:/Users/pc/Dropbox/Condivisione%20File/aitino/docker-compose.yml) → sostituisci `OWNER` con il tuo utente GitHub in minuscolo.
+   - [docker-compose.yml](file:///c:/Users/pc/Dropbox/Condivisione%20File/aitino/docker-compose.yml)
    - un file `.env` con le variabili **runtime** qui sotto.
 
 2. Contenuto del `.env` sul server (variabili runtime):
@@ -87,7 +86,7 @@ AI_ALLOW_GUEST=false
 3. aaPanel → **Docker → Compose → Add Compose**: incolla il contenuto di
    `docker-compose.yml` (oppure carica i file e usa *Compose from path*), poi **Deploy**.
    In alternativa: aaPanel → **Docker → Container → Add**, immagine
-   `ghcr.io/OWNER/aitino:latest`, porta host `3001`, e incolla le variabili del `.env`.
+   `ghcr.io/paolori7/aitino:latest`, porta host `3001`, e incolla le variabili del `.env`.
 
 4. Verifica che il container sia **Up** e che l'healthcheck sia *healthy*.
 

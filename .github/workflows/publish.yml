@@ -30,8 +30,8 @@ jobs:
           push: true
           # NOTA: l'owner GitHub deve essere tutto minuscolo (GHCR lo richiede).
           tags: |
-            ghcr.io/${{ github.repository_owner }}/aitino:latest
-            ghcr.io/${{ github.repository_owner }}/aitino:${{ github.sha }}
+            ghcr.io/paolori7/aitino:latest
+            ghcr.io/paolori7/aitino:${{ github.sha }}
           # Variabili pubbliche del frontend (la anon key e' pubblica per design).
           build-args: |
             VITE_AITINO_SUPABASE_URL=https://gelioekyhrvtarksqnws.supabase.co
