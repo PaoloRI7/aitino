@@ -20,6 +20,9 @@ supabase/.branches/
 playwright-report/
 test-results/
 
+# Dropbox conflict copies
+*Copia in conflitto*
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
