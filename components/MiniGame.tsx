@@ -25,36 +25,120 @@ interface GameState {
   performanceMode: boolean;
 }
 
-const GAME_WIDTH = 800;
-const GAME_HEIGHT = 400;
-const MOBILE_GAME_WIDTH = 350;
-const MOBILE_GAME_HEIGHT = 220;
+// Aspect ratio costante per tutti i dispositivi (2:1)
+const ASPECT_RATIO = 2;
 const PLAYER_SIZE = 40;
 const OBSTACLE_WIDTH = 30;
-const JUMP_HEIGHT = 100;
+const JUMP_HEIGHT_RATIO = 0.25; // 25% dell'altezza del gioco
 const JUMP_DURATION = 1000;
 const MOBILE_JUMP_DURATION = 900;
 
-export const MiniGame: React.FC<MiniGameProps> = ({ 
-  message, 
-  description, 
+// Dimensioni minime assolute per garantire giocabilità
+const MIN_GAME_WIDTH = 320;
+const MIN_GAME_HEIGHT = 160;
+const MAX_GAME_WIDTH = 900;
+const MAX_GAME_HEIGHT = 450;
+
+export const MiniGame: React.FC<MiniGameProps> = ({
+  message,
+  description,
   onGameComplete,
   isProcessingComplete = false,
   customCharacterSvg
 }) => {
-  const [isMobile, setIsMobile] = useState(false);
-  
-  // Detect mobile device
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
+
+  // Calcola dimensioni ottimali del gioco - VERSIONE COMPLETAMENTE RIPROGETTATA
+  const calculateGameDimensions = useCallback(() => {
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const isMobileDevice = viewportWidth <= 768;
+
+    // STEP 1: Determina lo spazio disponibile
+    const horizontalPadding = isMobileDevice ? 16 : 32;
+    const verticalReservedSpace = isMobileDevice ? 320 : 400; // Spazio per titolo, istruzioni, ads
+
+    const availableWidth = viewportWidth - (horizontalPadding * 2);
+    const availableHeight = Math.max(viewportHeight - verticalReservedSpace, MIN_GAME_HEIGHT + 50);
+
+    // STEP 2: Calcola dimensioni basate sulla larghezza mantenendo aspect ratio
+    let calculatedWidth = availableWidth;
+    let calculatedHeight = calculatedWidth / ASPECT_RATIO;
+
+    // STEP 3: Verifica se l'altezza calcolata supera lo spazio disponibile
+    if (calculatedHeight > availableHeight) {
+      // Ricalcola basandoti sull'altezza disponibile
+      calculatedHeight = availableHeight;
+      calculatedWidth = calculatedHeight * ASPECT_RATIO;
+    }
+
+    // STEP 4: Applica limiti assoluti (min/max) mantenendo SEMPRE l'aspect ratio
+    let finalWidth = calculatedWidth;
+    let finalHeight = calculatedHeight;
+
+    // Limita la larghezza
+    if (finalWidth < MIN_GAME_WIDTH) {
+      finalWidth = MIN_GAME_WIDTH;
+      finalHeight = finalWidth / ASPECT_RATIO;
+    } else if (finalWidth > MAX_GAME_WIDTH) {
+      finalWidth = MAX_GAME_WIDTH;
+      finalHeight = finalWidth / ASPECT_RATIO;
+    }
+
+    // Verifica che l'altezza risultante sia nei limiti
+    if (finalHeight < MIN_GAME_HEIGHT) {
+      finalHeight = MIN_GAME_HEIGHT;
+      finalWidth = finalHeight * ASPECT_RATIO;
+    } else if (finalHeight > MAX_GAME_HEIGHT) {
+      finalHeight = MAX_GAME_HEIGHT;
+      finalWidth = finalHeight * ASPECT_RATIO;
+    }
+
+    // STEP 5: Assicurati che le dimensioni finali non superino lo schermo
+    const maxScreenWidth = viewportWidth - (horizontalPadding * 2);
+    if (finalWidth > maxScreenWidth) {
+      finalWidth = maxScreenWidth;
+      finalHeight = finalWidth / ASPECT_RATIO;
+    }
+
+    // STEP 6: Arrotonda i valori per evitare subpixel rendering
+    const width = Math.floor(finalWidth);
+    const height = Math.floor(finalHeight);
+
+    // STEP 7: Verifica finale che l'aspect ratio sia mantenuto (tolleranza 1%)
+    const actualRatio = width / height;
+    const ratioDiff = Math.abs(actualRatio - ASPECT_RATIO) / ASPECT_RATIO;
+
+    if (ratioDiff > 0.01) {
+      console.warn(`[MiniGame] Aspect ratio non perfetto: ${actualRatio.toFixed(2)} (atteso ${ASPECT_RATIO})`);
+      // Forza il rispetto dell'aspect ratio privilegiando la larghezza
+      return {
+        width,
+        height: Math.floor(width / ASPECT_RATIO)
+      };
+    }
+
+    console.log(`[MiniGame] Dimensioni calcolate: ${width}x${height} (ratio: ${actualRatio.toFixed(2)})`);
+    return { width, height };
+  }, []);
+
+  const [gameDimensions, setGameDimensions] = useState(() => {
+    // Inizializza con dimensioni calcolate immediatamente
+    return calculateGameDimensions();
+  });
+
+  // Detect mobile device e calcola dimensioni
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth <= 768);
+      setGameDimensions(calculateGameDimensions());
     };
-    
+
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    
+
     return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+  }, [calculateGameDimensions]);
   const [gameState, setGameState] = useState<GameState>({
     isJumping: false,
     isGameOver: false,
@@ -85,7 +169,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [showStudioButton, setShowStudioButton] = useState(false);
   const [hasShownCompletionModal, setHasShownCompletionModal] = useState(false);
-  const gameLoopRef = useRef<number>();
+  const gameLoopRef = useRef<number | undefined>(undefined);
   const lastObstacleRef = useRef<number>(0);
   const lastFrameTimeRef = useRef<number>(0);
   const frameCountRef = useRef<number>(0);
@@ -95,11 +179,10 @@ export const MiniGame: React.FC<MiniGameProps> = ({
   // Funzione per iniziare il gioco
   const startGame = useCallback(() => {
     const now = Date.now();
-    const gameWidth = isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH;
-    const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
-    
+    const { width: gameWidth, height: gameHeight } = gameDimensions;
+
     // Genera ostacoli iniziali
-    const initialObstacles = [];
+    const initialObstacles: GameState['obstacles'] = [];
     const obstacleTypes: Array<'mountain' | 'tree' | 'lightning'> = ['mountain', 'tree', 'lightning'];
     for (let i = 0; i < 3; i++) {
       initialObstacles.push({
@@ -108,9 +191,9 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         type: obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)]
       });
     }
-    
+
     // Genera nuvole iniziali
-    const initialClouds = [];
+    const initialClouds: GameState['clouds'] = [];
     for (let i = 0; i < 4; i++) {
       initialClouds.push({
         id: now + i + 100,
@@ -120,16 +203,16 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         speed: Math.random() * 0.8 + 0.3
       });
     }
-    
-    setGameState(prev => ({ 
-      ...prev, 
+
+    setGameState(prev => ({
+      ...prev,
       isGameStarted: true,
       obstacles: initialObstacles,
       clouds: initialClouds
     }));
-    
+
     lastObstacleRef.current = now;
-  }, [isMobile]);
+  }, [gameDimensions]);
 
 
 
@@ -195,31 +278,31 @@ export const MiniGame: React.FC<MiniGameProps> = ({
 
   // Controllo collisioni ottimizzato
   const checkCollisions = useCallback(() => {
+    const { height: gameHeight } = gameDimensions;
     const playerX = isMobile ? 60 : 100;
-    const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
-    const jumpHeight = isMobile ? JUMP_HEIGHT * 0.8 : JUMP_HEIGHT;
+    const jumpHeight = gameHeight * JUMP_HEIGHT_RATIO;
     const playerY = gameState.isJumping ? gameHeight - PLAYER_SIZE - jumpHeight : gameHeight - PLAYER_SIZE;
-    
+
     // Ottimizzazione: controlla solo ostacoli vicini al giocatore
-    const nearObstacles = gameState.obstacles.filter(obstacle => 
+    const nearObstacles = gameState.obstacles.filter(obstacle =>
       obstacle.x > playerX - 100 && obstacle.x < playerX + 100
     );
-    
+
     return nearObstacles.find(obstacle => {
       const obstacleLeft = obstacle.x;
       const obstacleRight = obstacle.x + OBSTACLE_WIDTH;
       const obstacleTop = gameHeight - 40;
-      
+
       // Collisione più precisa: il giocatore deve essere effettivamente a terra
       const isPlayerOnGround = !gameState.isJumping || playerY + PLAYER_SIZE > obstacleTop;
-      
+
       return (
         playerX + 5 < obstacleRight &&
         playerX + PLAYER_SIZE - 5 > obstacleLeft &&
         isPlayerOnGround
       );
     });
-  }, [gameState.obstacles, gameState.isJumping, isMobile]);
+  }, [gameState.obstacles, gameState.isJumping, isMobile, gameDimensions]);
 
   // Loop principale del gioco
   useEffect(() => {
@@ -258,7 +341,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         // Aggiungi nuovi ostacoli (frequenza aumentata)
         if (now - lastObstacleRef.current > 2200 + Math.random() * 800) {
           const obstacleTypes: Array<'mountain' | 'tree' | 'lightning'> = ['mountain', 'tree', 'lightning'];
-          const gameWidth = isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH;
+          const { width: gameWidth } = gameDimensions;
           newObstacles.push({
             id: now,
             x: gameWidth,
@@ -274,15 +357,15 @@ export const MiniGame: React.FC<MiniGameProps> = ({
  
          const starProbability = prev.performanceMode ? 0.003 : 0.008;
          if (Math.random() < starProbability) {
-           const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
-           const jumpHeight = isMobile ? JUMP_HEIGHT * 0.8 : JUMP_HEIGHT;
+           const { width: gameWidth, height: gameHeight } = gameDimensions;
+           const jumpHeight = gameHeight * JUMP_HEIGHT_RATIO;
            // Stelle posizionate in una zona raggiungibile con un salto
            // Da metà altezza del salto fino a poco sopra l'altezza massima del salto
            const minY = gameHeight - jumpHeight - 60; // Un po' sotto l'altezza massima del salto
            const maxY = gameHeight - jumpHeight + 40; // Un po' sopra l'altezza massima del salto
            newStars.push({
              id: now + Math.random(),
-             x: isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH,
+             x: gameWidth,
              y: Math.random() * (maxY - minY) + minY
            });
          }
@@ -297,10 +380,10 @@ export const MiniGame: React.FC<MiniGameProps> = ({
          const cloudProbability = prev.performanceMode ? 0.008 : 0.015;
          const maxClouds = prev.performanceMode ? 6 : 12;
          if (Math.random() < cloudProbability && newClouds.length < maxClouds) {
-           const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
+           const { width: gameWidth, height: gameHeight } = gameDimensions;
            newClouds.push({
              id: now + Math.random(),
-             x: isMobile ? (gameContainerRef.current?.offsetWidth || MOBILE_GAME_WIDTH) : GAME_WIDTH,
+             x: gameWidth,
              y: Math.random() * (gameHeight * 0.5) + 15,
              size: Math.random() * 50 + 40,
              speed: Math.random() * 0.8 + 0.3
@@ -365,8 +448,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
       if (frameCountRef.current % (gameState.performanceMode ? 3 : 1) === 0) {
         setGameState(prev => {
           const playerX = isMobile ? 60 : 100;
-          const gameHeight = isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT;
-          const jumpHeight = isMobile ? JUMP_HEIGHT * 0.8 : JUMP_HEIGHT;
+          const { height: gameHeight } = gameDimensions;
+          const jumpHeight = gameHeight * JUMP_HEIGHT_RATIO;
           const playerY = prev.isJumping ? gameHeight - PLAYER_SIZE - jumpHeight : gameHeight - PLAYER_SIZE;
           
           // Ottimizzazione: controlla solo stelle vicine
@@ -405,7 +488,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [gameState.isGameOver, showCompletionModal, checkCollisions]);
+  }, [gameState.isGameOver, showCompletionModal, gameState.isGameStarted, checkCollisions, gameDimensions]);
 
   // Mostra modale quando il processing è completo (solo la prima volta)
   useEffect(() => {
@@ -425,31 +508,35 @@ export const MiniGame: React.FC<MiniGameProps> = ({
   };
 
   return (
-    <div className={`flex flex-col items-center justify-center space-y-6 w-full h-full bg-gradient-to-b from-sky-200 to-green-200 ${
-      isMobile ? 'p-0' : 'p-8'
+    <div className={`flex flex-col items-center justify-start min-h-screen w-full bg-gradient-to-b from-sky-200 to-green-200 overflow-y-auto ${
+      isMobile ? 'p-2 pt-4' : 'p-8 pt-8'
     }`}>
-      {/* Titolo principale - ancora più grande */}
-       <div className={`text-center ${isMobile ? 'mb-1' : 'mb-3'}`}>
-         <h2 className={`font-bold text-slate-800 ${isMobile ? 'text-3xl mb-1' : 'text-5xl mb-2'}`}>
+      {/* Titolo principale */}
+       <div className={`text-center w-full ${isMobile ? 'mb-3' : 'mb-4'}`}>
+         <h2 className={`font-bold text-slate-800 ${isMobile ? 'text-2xl mb-2' : 'text-4xl mb-3'}`}>
            {message || "Sto leggendo le pagine"}
          </h2>
-         <p className={`text-slate-600 ${isMobile ? 'text-base mb-1' : 'text-xl mb-2'}`}>
+         <p className={`text-slate-600 ${isMobile ? 'text-sm' : 'text-lg'}`}>
            {description || "Mentre aspetti, divertiti con questo mini-gioco!"}
          </p>
        </div>
 
-      {/* Area di gioco */}
-      <div 
+      {/* Area di gioco - Container con dimensioni fisse */}
+      <div
         ref={gameContainerRef}
-        className={`relative bg-gradient-to-b from-sky-100 to-green-100 border-2 rounded-lg overflow-hidden cursor-pointer mx-auto transition-all duration-200 ${
-          gameState.damageEffectEndTime > 0 ? 'border-red-500 shadow-red-500/50 shadow-lg' : 
-          gameState.speedBoostEndTime > Date.now() ? 'border-yellow-400 shadow-yellow-400/50 shadow-lg' : 
+        className={`relative bg-gradient-to-b from-sky-100 to-green-100 border-2 rounded-lg overflow-hidden cursor-pointer mx-auto transition-all duration-200 flex-shrink-0 ${
+          gameState.damageEffectEndTime > 0 ? 'border-red-500 shadow-red-500/50 shadow-lg' :
+          gameState.speedBoostEndTime > Date.now() ? 'border-yellow-400 shadow-yellow-400/50 shadow-lg' :
           'border-slate-300'
         }`}
-        style={{ 
-          width: isMobile ? '100%' : GAME_WIDTH, 
-          height: isMobile ? MOBILE_GAME_HEIGHT : GAME_HEIGHT,
-          maxWidth: isMobile ? 'calc(100vw - 32px)' : '100%'
+        style={{
+          width: `${gameDimensions.width}px`,
+          height: `${gameDimensions.height}px`,
+          minWidth: `${MIN_GAME_WIDTH}px`,
+          minHeight: `${MIN_GAME_HEIGHT}px`,
+          maxWidth: `${MAX_GAME_WIDTH}px`,
+          maxHeight: `${MAX_GAME_HEIGHT}px`,
+          aspectRatio: `${ASPECT_RATIO} / 1`
         }}
         onClick={gameState.isGameStarted ? jump : undefined}
       >
@@ -553,13 +640,13 @@ export const MiniGame: React.FC<MiniGameProps> = ({
             className="absolute"
             style={{
               left: isMobile ? '60px' : '100px',
-              bottom: gameState.isJumping ? `${8 + (isMobile ? JUMP_HEIGHT * 0.8 : JUMP_HEIGHT)}px` : '8px',
-              transition: isMobile ? 
+              bottom: gameState.isJumping ? `${8 + (gameDimensions.height * JUMP_HEIGHT_RATIO)}px` : '8px',
+              transition: isMobile ?
                 (gameState.isJumping ? 'bottom 0.2s ease-out' : 'bottom 0.2s ease-in') :
                 (gameState.isJumping ? 'bottom 0.25s ease-out' : 'bottom 0.25s ease-in')
             }}
           >
-            <GameCharacter 
+            <GameCharacter
               isJumping={gameState.isJumping}
               customSvg={customCharacterSvg}
               size={PLAYER_SIZE}
@@ -656,9 +743,9 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         )}
       </div>
 
-      {/* Istruzioni compatte sotto il gioco - spazio ridotto */}
-      <div className={`text-center text-slate-500 px-2 ${
-        isMobile ? 'text-xs space-y-0.5 mt-0.5' : 'text-sm space-y-1 mt-1'
+      {/* Istruzioni sotto il gioco */}
+      <div className={`text-center text-slate-500 px-2 w-full ${
+        isMobile ? 'text-xs space-y-1 mt-3' : 'text-sm space-y-2 mt-4'
       }`}>
         <p className="font-medium">🎮 {isMobile ? 'Tocca per saltare' : 'Premi SPAZIO, freccia SU o tocca per saltare'}</p>
         <div className={`flex ${isMobile ? 'justify-center gap-2 text-xs' : 'justify-center gap-4'} text-xs`}>
@@ -669,7 +756,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
       </div>
 
       {/* Spazi Pubblicitari Integrati */}
-      <div className={`space-y-2 ${isMobile ? 'mt-2 -mx-4 px-4' : 'mt-4'} w-full`}>
+      <div className={`space-y-3 w-full max-w-4xl ${isMobile ? 'mt-4 px-2' : 'mt-6'}`}>
         {/* Banner Spio Kids - Sponsor */}
         <div className={`relative overflow-hidden rounded-lg bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 p-0.5 ${isMobile ? 'w-full' : ''}`}>
           <div className={`bg-white rounded-md text-center relative flex items-center justify-center ${

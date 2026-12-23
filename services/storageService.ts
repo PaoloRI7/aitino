@@ -93,7 +93,7 @@ export const saveSession = async (
   user: User,
   session: Omit<StudySession, 'id' | 'user_id' | 'created_at' | 'pages'> & {
     id?: string;
-    pages: ProcessedPage[];
+    pages: { publicUrl?: string }[];
   }
 ): Promise<StudySession> => {
   if (!supabase) throw supabaseNotConfiguredError();

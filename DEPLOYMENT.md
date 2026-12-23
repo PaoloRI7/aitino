@@ -1,181 +1,166 @@
-# Deployment su EasyPanel
+# Deployment su aaPanel (Docker)
 
-Questa guida ti aiuterà a pubblicare l'applicazione Aitino su un server utilizzando EasyPanel.
+Guida per pubblicare **AiTino** su `https://aitino.russolillo.com` usando un
+server con **aaPanel + Docker**. Non serve installare nulla sul tuo PC: il build
+avviene su GitHub Actions e il server si limita a scaricare l'immagine già pronta.
+
+## Come funziona
+
+```
+GitHub (push su main)
+   └─> GitHub Actions: build immagine Docker (con le variabili VITE_* "cotte")
+          └─> pubblica su GitHub Container Registry (ghcr.io)
+                 └─> aaPanel Docker Compose: scarica l'immagine e la avvia
+                        └─> porta 3001 ──> reverse proxy aaPanel ──> HTTPS su aitino.russolillo.com
+```
+
+Nel container gira **Node sulla porta 3001** (serve sia il frontend `dist/` che
+le API `/api/*`). Non c'è nginx dentro il container: il proxy è gestito da aaPanel.
 
 ## Prerequisiti
 
-1. Account EasyPanel attivo
-2. Repository GitHub con il codice dell'applicazione
-3. Variabili d'ambiente configurate per Supabase
+1. Repository GitHub con il codice (il repo ufficiale, senza `.env`: è in `.gitignore`).
+2. Su aaPanel: modulo **Docker** installato (App Store → Docker).
+3. Dominio `aitino.russolillo.com` con il record DNS che punta all'IP del server.
 
-## Metodo 1: Deploy da Repository GitHub (Raccomandato)
+---
 
-### Passo 1: Preparazione del Repository
-
-1. Assicurati che tutti i file siano committati nel tuo repository GitHub:
-   - `Dockerfile`
-   - `nginx.conf`
-   - `.dockerignore`
-   - Codice sorgente dell'applicazione
-
-### Passo 2: Configurazione su EasyPanel
-
-1. Accedi al tuo pannello EasyPanel
-2. Clicca su "Create New Service"
-3. Seleziona "App" come tipo di servizio
-4. Scegli "GitHub" come sorgente
-5. Connetti il tuo repository GitHub
-6. Seleziona il branch (solitamente `main` o `master`)
-
-### Passo 3: Configurazione Build
-
-1. **Build Method**: Seleziona "Dockerfile"
-2. **Dockerfile Path**: `./Dockerfile` (se il Dockerfile è nella root)
-3. **Build Context**: `./`
-
-### Passo 4: Configurazione Variabili d'Ambiente
-
-Aggiungi le seguenti variabili d'ambiente:
-
-```
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_MISTRAL_API_KEY=your_mistral_api_key
-VITE_VOICE_API_USERNAME=your_voice_api_username
-VITE_VOICE_API_PASSWORD=your_voice_api_password
-```
-
-**IMPORTANTE**: Su EasyPanel, devi configurare queste variabili in due posti:
-1. **Build Args**: Nella sezione "Build Arguments" durante la creazione del servizio
-2. **Environment Variables**: Nella sezione "Environment Variables" per il runtime
-
-Le variabili VITE_ sono necessarie durante il build per essere incorporate nell'applicazione, mentre le credenziali dell'API vocale sono necessarie anche a runtime per il proxy nginx.
-
-**Nota sull'API Vocale**: Le variabili `VITE_VOICE_API_USERNAME` e `VITE_VOICE_API_PASSWORD` sono utilizzate per l'autenticazione Basic Auth verso l'API vocale esterna. Assicurati di configurarle correttamente sia come Build Args che come Environment Variables.
-
-### Passo 5: Configurazione Rete
-
-1. **Port**: `80` (porta esposta dal container)
-2. **Domain**: Configura il tuo dominio personalizzato o usa quello fornito da EasyPanel
-3. **HTTPS**: EasyPanel gestisce automaticamente i certificati SSL
-
-### Passo 6: Deploy
-
-1. Clicca su "Create" per avviare il deployment
-2. EasyPanel builderà automaticamente l'immagine Docker
-3. Una volta completato, l'app sarà accessibile tramite l'URL fornito
-
-## Metodo 2: Deploy da Immagine Docker Pre-builddata
-
-### Passo 1: Build Locale dell'Immagine
+## Passo 1 — Push su GitHub
 
 ```bash
-# Build dell'immagine Docker
-docker build -t aitino-app .
-
-# Tag per il registry
-docker tag aitino-app your-registry/aitino-app:latest
-
-# Push al registry
-docker push your-registry/aitino-app:latest
+git add .
+git commit -m "chore: prepara il deploy (immagine GHCR + compose aaPanel)"
+git push origin main
 ```
 
-### Passo 2: Configurazione su EasyPanel
+Il push fa partire automaticamente il workflow [.github/workflows/publish.yml](file:///c:/Users/pc/Dropbox/Condivisione%20File/aitino/.github/workflows/publish.yml).
 
-1. Seleziona "Docker Image" come sorgente
-2. Inserisci l'URL dell'immagine: `your-registry/aitino-app:latest`
-3. Configura le variabili d'ambiente come nel Metodo 1
-4. Imposta la porta su `80`
+## Passo 2 — Variabili di build su GitHub
 
-## Configurazione Avanzata
+Le due variabili `VITE_*` vengono **incorporate nel bundle JS al momento del
+build** (il browser le legge dal frontend, non dal container). Vanno quindi
+definite su GitHub, non (solo) sul server.
 
-### Auto-Deploy
+GitHub → repo → **Settings → Secrets and variables → Actions → Variables** → *New repository variable*:
 
-Per abilitare il deploy automatico ad ogni push:
+| Variabile | Valore |
+| --- | --- |
+| `VITE_AITINO_SUPABASE_URL` | `https://gelioekyhrvtarksqnws.supabase.co` |
+| `VITE_AITINO_SUPABASE_ANON_KEY` | la anon key del progetto Supabase `aitino` |
 
-1. Vai nelle impostazioni del servizio
-2. Abilita "Auto Deploy"
-3. Seleziona il branch da monitorare
+> La anon key è **pubblica** per design (finisce comunque nel frontend): va bene
+> come *Variable*, non serve un *Secret*.
 
-### Scaling
+## Passo 3 — Verifica la build su GHCR
 
-1. Configura il numero di istanze desiderate
-2. Imposta i limiti di CPU e memoria
-3. Configura l'auto-scaling se necessario
+1. GitHub → tab **Actions**: il workflow *Publish container image* deve diventare verde.
+2. Viene pubblicata l'immagine `ghcr.io/OWNER/aitino:latest` (sostituisci `OWNER`
+   con il tuo utente GitHub, **tutto minuscolo**).
+3. GitHub → profilo → **Packages**: apri il pacchetto `aitino` → *Package settings*
+   → **Visibility: Public** (così aaPanel può scaricarlo senza login).
+   In alternativa lascialo privato e accedi a GHCR dal server con un Personal Access Token.
 
-### Monitoraggio
+## Passo 4 — Avvia il container su aaPanel
 
-1. Utilizza i log di EasyPanel per monitorare l'applicazione
-2. Configura gli health checks se necessario
-3. Imposta le notifiche per gli errori
+1. Sul server crea una cartella (es. `/www/wwwroot/aitino`) e copiaci due file:
+   - [docker-compose.yml](file:///c:/Users/pc/Dropbox/Condivisione%20File/aitino/docker-compose.yml) → sostituisci `OWNER` con il tuo utente GitHub in minuscolo.
+   - un file `.env` con le variabili **runtime** qui sotto.
 
-## Risoluzione Problemi
+2. Contenuto del `.env` sul server (variabili runtime):
 
-### Errore Build Docker
+```dotenv
+NODE_ENV=production
+PORT=3001
+APP_ORIGINS=https://aitino.russolillo.com
 
-Se il build Docker fallisce con errori di script:
+OPENROUTER_API_KEY=la_tua_chiave_openrouter
+SUPABASE_URL=https://gelioekyhrvtarksqnws.supabase.co
+SUPABASE_ANON_KEY=la_anon_key_del_progetto_aitino
 
-1. **Verifica file**: Assicurati che `docker-entrypoint.sh` e `nginx.conf.template` esistano nella root del progetto
-2. **Permessi**: I file devono essere leggibili durante il build
-3. **Encoding**: Assicurati che `docker-entrypoint.sh` abbia line endings Unix (LF)
-
-### Build Fallisce
-
-1. Controlla i log di build in EasyPanel
-2. Verifica che tutte le dipendenze siano specificate in `package.json`
-3. Assicurati che il Dockerfile sia corretto
-
-### App Non Si Avvia
-
-1. Controlla i log del container
-2. Verifica che la porta 80 sia esposta correttamente
-3. Controlla le variabili d'ambiente
-
-### Problemi di Routing
-
-1. Verifica che `nginx.conf` sia configurato correttamente
-2. Assicurati che il routing SPA sia abilitato
-
-### Problemi di Connessione a Supabase
-
-1. Verifica che le variabili d'ambiente siano configurate correttamente
-2. Controlla che l'URL di Supabase sia accessibile dal server
-3. Verifica le policy RLS di Supabase
-
-### Problemi con l'API Vocale (Errore 405)
-
-Se ricevi errori "405 Not Allowed" per l'API vocale:
-
-1. **Verifica le credenziali**: Assicurati che `VITE_VOICE_API_USERNAME` e `VITE_VOICE_API_PASSWORD` siano configurate correttamente
-2. **Controlla il proxy nginx**: Verifica che il proxy `/api/voice` sia configurato correttamente nel container
-3. **Verifica i log**: Controlla i log del container per errori di autenticazione
-4. **Test dell'API**: Testa l'API vocale direttamente per verificare che sia accessibile
-
-```bash
-# Test dell'API vocale
-curl -X POST https://paolo-voice.spg0lb.easypanel.host/speak \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Basic $(echo -n 'username:password' | base64)" \
-  -d '{"text":"test","format":"mp3"}'
+AI_DAILY_LIMIT=45
+AI_MINUTE_LIMIT=15
+AI_USER_DAILY_LIMIT=12
+AI_MAX_ATTEMPTS=2
+AI_ALLOW_GUEST=false
 ```
 
-5. **Ricostruisci il container**: Se le variabili sono state aggiunte dopo il primo deploy, ricostruisci il container
-6. **Verifica la configurazione nginx**: Assicurati che lo script di avvio generi correttamente l'header Authorization
+3. aaPanel → **Docker → Compose → Add Compose**: incolla il contenuto di
+   `docker-compose.yml` (oppure carica i file e usa *Compose from path*), poi **Deploy**.
+   In alternativa: aaPanel → **Docker → Container → Add**, immagine
+   `ghcr.io/OWNER/aitino:latest`, porta host `3001`, e incolla le variabili del `.env`.
 
-## Note Importanti
+4. Verifica che il container sia **Up** e che l'healthcheck sia *healthy*.
 
-- EasyPanel gestisce automaticamente HTTPS e i certificati SSL
-- I log sono disponibili in tempo reale nel pannello
-- È possibile configurare backup automatici
-- Il scaling orizzontale è supportato
-- EasyPanel supporta il rollback automatico in caso di errori
+## Passo 5 — Dominio e HTTPS
 
-## Costi
+1. aaPanel → **Website → Add site**: dominio `aitino.russolillo.com`.
+2. Sempre nella configurazione del sito → **Reverse Proxy**:
+   - Target URL: `http://127.0.0.1:3001`
+   - Invia l'header `Host` originale.
+3. Nella stessa pagina → **SSL → Let's Encrypt**: richiedi il certificato e attiva
+   *Force HTTPS*.
 
-I costi dipendono da:
-- Numero di istanze
-- Risorse CPU/RAM utilizzate
-- Traffico di rete
-- Storage utilizzato
+> In alternativa, se la tua versione di aaPanel lo consente, imposta direttamente
+> il dominio sul container/compose e lascia che aaPanel gestisca proxy e SSL.
 
-Consulta la documentazione di EasyPanel per i dettagli sui prezzi.
+## Passo 6 — Verifica finale
+
+Apri nel browser:
+
+```
+https://aitino.russolillo.com/api/health
+```
+
+Deve restituire un JSON con `"authConfigured":true` e `"aiConfigured":true`.
+Poi apri `https://aitino.russolillo.com` e prova registrazione + login.
+
+---
+
+## Aggiornare l'app
+
+1. Modifica il codice e fai `git push` su `main`.
+2. Attendi che il workflow su GitHub Actions diventi verde.
+3. In aaPanel → Docker → Compose → **Pull & Recreate** (o **Update**) del progetto.
+   Il container riparte con l'immagine nuova.
+
+Non serve nessun build sul server.
+
+## Variabili d'ambiente di riferimento
+
+**Build-time (GitHub → Actions → Variables)** — cotte nel frontend:
+
+| Variabile | Note |
+| --- | --- |
+| `VITE_AITINO_SUPABASE_URL` | URL del progetto Supabase |
+| `VITE_AITINO_SUPABASE_ANON_KEY` | anon key (pubblica) |
+
+**Runtime (sul server, nel `.env` / aaPanel)** — lette dal server Node:
+
+| Variabile | Note |
+| --- | --- |
+| `PORT` | `3001` |
+| `APP_ORIGINS` | **deve includere** `https://aitino.russolillo.com`, altrimenti CORS blocca le API |
+| `OPENROUTER_API_KEY` | chiave server-side, **mai** con prefisso `VITE_` |
+| `SUPABASE_URL` | URL del progetto Supabase |
+| `SUPABASE_ANON_KEY` | anon key (usata per validare i token di sessione) |
+| `AI_DAILY_LIMIT` / `AI_MINUTE_LIMIT` / `AI_USER_DAILY_LIMIT` / `AI_MAX_ATTEMPTS` / `AI_ALLOW_GUEST` | quote |
+| `OPENROUTER_*_MODELS` / `OPENROUTER_SPEECH_VOICE` | opzionali (esistono i default) |
+
+## Note importanti
+
+- **Conferma email Supabase**: disattivala in *Authentication → Email → Confirm email*
+  (OFF) se vuoi che gli utenti entrino subito dopo la registrazione.
+- **Quota**: il rate-limit usa un SQLite locale in `.data/`, montato su volume Docker
+  (`aitino-data`) così sopravvive ai riavvii. Le sessioni di studio sono su Supabase cloud.
+- **Segreti**: `.env` è in `.gitignore` e in `.dockerignore` — non finisce mai nel repo né nell'immagine.
+
+## Risoluzione problemi
+
+| Sintomo | Causa probabile | Soluzione |
+| --- | --- | --- |
+| UI carica ma le API danno errore CORS | `APP_ORIGINS` non contiene il dominio | aggiungi `https://aitino.russolillo.com` e riavvia il container |
+| `aiConfigured:false` in `/api/health` | `OPENROUTER_API_KEY` mancante/vuota | valorizzala nel `.env` del server |
+| `authConfigured:false` | `SUPABASE_URL`/`SUPABASE_ANON_KEY` mancanti | valorizzale nel `.env` del server |
+| Gli utenti non riescono ad accedere dopo la registrazione | conferma email attiva su Supabase | disattivala in Authentication → Email |
+| aaPanel non scarica l'immagine | pacchetto GHCR privato | rendilo Public oppure configura il login GHCR sul server |
+| Il container riparte in loop | errore di avvio/config | controlla i log del container in aaPanel |

@@ -98,11 +98,17 @@ class AnalyticsService {
   }
 
   // Tracking delle interazioni utente
-  trackUserInteraction(interactionType: string, elementName?: string, section?: string): void {
+  trackUserInteraction(
+    interactionType: string,
+    elementName?: string | Record<string, unknown>,
+    section?: string
+  ): void {
     this.pushEvent({
       event: 'user_interaction',
       interaction_type: interactionType,
-      element_name: elementName,
+      ...(elementName && typeof elementName === 'object'
+        ? elementName
+        : { element_name: elementName }),
       section: section
     });
   }
@@ -141,20 +147,21 @@ class AnalyticsService {
   }
 
   // Tracking dello studio
-  trackQuizStart(subject?: string, difficulty?: string): void {
+  trackQuizStart(questionCount?: number, subject?: string): void {
     this.pushEvent({
       event: 'study_action',
       action: 'quiz_start',
-      subject: subject,
-      difficulty: difficulty
+      question_count: questionCount,
+      subject: subject
     });
   }
 
-  trackQuizComplete(score: number, subject?: string): void {
+  trackQuizComplete(score: number, total?: number, subject?: string): void {
     this.pushEvent({
       event: 'study_action',
       action: 'quiz_complete',
       score: score,
+      total_questions: total,
       subject: subject
     });
   }

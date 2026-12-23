@@ -1,0 +1,38 @@
+name: Publish container image
+
+# Ogni push su main ricostruisce l'immagine e la pubblica su GitHub Container
+# Registry (GHCR). Il server aaPanel scarica solo l'immagine gia' pronta:
+# nessun build sul server, nessun software da installare sul PC.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          # NOTA: l'owner GitHub deve essere tutto minuscolo (GHCR lo richiede).
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/aitino:latest
+            ghcr.io/${{ github.repository_owner }}/aitino:${{ github.sha }}
+          # Variabili pubbliche del frontend (la anon key e' pubblica per design).
+          build-args: |
+            VITE_AITINO_SUPABASE_URL=https://gelioekyhrvtarksqnws.supabase.co
+            VITE_AITINO_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdlbGlvZWt5aHJ2dGFya3NxbndzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNDg1MDQsImV4cCI6MjExMzYyNDUwNH0.BeW0R63W-vy0vYNinkZktmIAtwC3nM5QKIh6AQVLtW0

@@ -57,22 +57,16 @@ export const UserIcon = (props: IconProps) => (
   </svg>
 );
 
+// Icona Google Gemini (stelline)
 export const GeminiIcon = (props: IconProps) => (
-  <svg {...props} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M12.3333 10L14 4L19.5556 10H12.3333Z" fill="currentColor"/>
-    <path d="M12.3333 10L19.5556 10L14 20L12.3333 10Z" fill="currentColor"/>
-    <path d="M12.3333 10H4.44444L10 4L12.3333 10Z" fill="currentColor"/>
+  <svg {...props} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 2L13.5 8.5L20 10L13.5 11.5L12 18L10.5 11.5L4 10L10.5 8.5L12 2Z" fill="currentColor"/>
+    <path d="M17 14L17.8 17L21 17.8L17.8 18.6L17 22L16.2 18.6L13 17.8L16.2 17L17 14Z" fill="currentColor" fillOpacity="0.7"/>
   </svg>
 );
 
-export const MistralIcon = (props: IconProps) => (
-  <svg {...props} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M12.1693 8.66537L9.23205 3.75L4.5 11.5312L7.43722 16.4466L12.1693 8.66537Z" fill="currentColor"/>
-    <path d="M12.1693 8.66537L15.1065 3.75L19.8386 11.5312L16.9014 16.4466L12.1693 8.66537Z" fill="currentColor" fillOpacity="0.6"/>
-    <path d="M12.1693 15.3346L9.23205 20.25L4.5 12.4688L7.43722 7.55341L12.1693 15.3346Z" fill="currentColor" fillOpacity="0.6"/>
-    <path d="M12.1693 15.3346L15.1065 20.25L19.8386 12.4688L16.9014 7.55341L12.1693 15.3346Z" fill="currentColor"/>
-  </svg>
-);
+// Manteniamo l'alias per retrocompatibilità
+export const MistralIcon = GeminiIcon;
 
 
 export const SendIcon = (props: IconProps) => (

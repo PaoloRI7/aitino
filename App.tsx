@@ -13,7 +13,7 @@ import { MiniGame } from './components/MiniGame';
 import { processImageWithCorners } from './services/imageProcessor';
 import { generateStudyAids, startChatSession, continueChatStream, endChatSession } from './services/geminiService';
 import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
-import { MistralIcon, PlusCircleIcon, SaveIcon } from './components/IconComponents';
+import { PlusCircleIcon, SaveIcon } from './components/IconComponents';
 import { CornerSelector } from './components/CornerSelector';
 import { AnimatedBackground } from './components/AnimatedBackground';
 import { resizeImage } from './services/imageResizer';
@@ -65,6 +65,7 @@ export default function App() {
   const [localError, setLocalError] = useState<string | null>(null);
   const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
   const [countdown, setCountdown] = useState(0);
+  const [countdownStarted, setCountdownStarted] = useState(false);
   
   const [processedPages, setProcessedPages] = useState<ProcessedPage[]>([]);
   const [studyContent, setStudyContent] = useState<StudyContent | null>(null);
@@ -101,6 +102,7 @@ export default function App() {
   const [prompt, setPrompt] = useState<{
     title: string;
     message: React.ReactNode;
+    defaultValue?: string;
     confirmText?: string;
     onConfirm: (value: string) => void;
     onCancel: () => void;
@@ -199,7 +201,7 @@ export default function App() {
   useEffect(() => {
     if (studyContent) {
       const summaryText = studyContent.summary || '';
-      setIsAudioReady(studyContent.audioUrl || voiceService.isAudioCached(summaryText));
+      setIsAudioReady(!!studyContent.audioUrl || voiceService.isAudioCached(summaryText));
       setIsAudioGenerating(voiceService.isAudioGenerating(summaryText));
       
       if (!studyContent.audioUrl && !voiceService.isAudioCached(summaryText)) {
@@ -225,14 +227,30 @@ export default function App() {
   
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    // Start countdown only when a retry action is set and there's no active countdown.
-    if (retryAction && countdown === 0) {
+
+    // Start countdown when retry action is set and countdown not yet started
+    if (retryAction && !countdownStarted) {
+        console.log('[App] Avvio countdown per retry automatico');
         setCountdown(3);
-    } else if (countdown > 0) {
+        setCountdownStarted(true);
+    }
+    // Decrementa countdown
+    else if (countdown > 0) {
         timer = setTimeout(() => setCountdown(c => c - 1), 1000);
     }
+    // Countdown terminato, esegui automaticamente il retry
+    else if (countdown === 0 && countdownStarted && retryAction) {
+        console.log('[App] Countdown terminato, eseguo retry automatico');
+        const actionToRetry = retryAction;
+        setRetryAction(null);
+        setLocalError(null);
+        setCountdownStarted(false);
+        // Esegui il retry dopo un breve delay per permettere al UI di aggiornarsi
+        setTimeout(() => actionToRetry(), 100);
+    }
+
     return () => clearTimeout(timer);
-  }, [retryAction, countdown]);
+  }, [retryAction, countdown, countdownStarted]);
 
   const navigateTo = useCallback((view: MainView) => {
     setPreviousMainView(mainView);
@@ -354,7 +372,7 @@ export default function App() {
     if (processedPages.length === 0) return;
 
     // Track study session start
-    analytics.trackStudyAction('study_session_start', undefined, undefined);
+    analytics.trackStudyAction('study_session_start');
 
     setIsAIProcessing(true);
     setLocalError(null);
@@ -397,7 +415,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
       setChatHistory([displaySystemMessage]);
       
       navigateTo('studying');
-      analytics.trackStudyAction('study_content_generated', undefined, undefined);
+      analytics.trackStudyAction('study_content_generated');
     } catch (e) {
       console.error(e);
       setLocalError('Impossibile generare il materiale di studio. La connessione con i server magici è fallita.');
@@ -468,12 +486,13 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
   
   const handleRetry = () => {
     if (!retryAction) return;
-    
+
     const actionToRetry = retryAction;
     setLocalError(null);
     setRetryAction(null);
     setCountdown(0);
-    
+    setCountdownStarted(false);
+
     actionToRetry();
   };
 

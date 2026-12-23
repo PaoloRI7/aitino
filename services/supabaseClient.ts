@@ -1,12 +1,12 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '../types';
+import { createClient } from '@supabase/supabase-js';
 
-// Utilizzo delle variabili d'ambiente per sicurezza
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Utilizzo delle variabili d'ambiente per sicurezza.
+// Nota: i nomi con prefisso AITINO evitano di riusare per errore le vecchie credenziali.
+const supabaseUrl = import.meta.env.VITE_AITINO_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_AITINO_SUPABASE_ANON_KEY;
 
-export const supabase: SupabaseClient<Database> | null = (supabaseUrl && supabaseAnonKey)
-    ? createClient<Database>(supabaseUrl, supabaseAnonKey)
+export const supabase = supabaseUrl && supabaseAnonKey
+    ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
 
 if (!supabase) {

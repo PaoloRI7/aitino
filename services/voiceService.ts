@@ -1,10 +1,11 @@
 /**
- * Voice Service per la sintesi vocale tramite API esterna con fallback al browser
+ * Voice Service: sintesi vocale tramite il proxy server (/api/speech, OpenRouter)
+ * con fallback alla sintesi vocale del browser.
  */
+import { supabase } from './supabaseClient';
 
 interface VoiceRequest {
   text: string;
-  format: 'mp3';
 }
 
 /**
@@ -131,8 +132,8 @@ class VoiceService {
   private audioReadyCallbacks = new Map<string, ((audioUrl: string | null) => void)[]>(); // Callbacks per notificare quando l'audio è pronto
 
   constructor() {
-    // Usa sempre /api/voice - in sviluppo proxy Vite, in produzione proxy nginx
-    this.apiUrl = '/api/voice';
+    // Usa sempre /api/speech - in sviluppo proxy Vite, in produzione stesso server/nginx.
+    this.apiUrl = '/api/speech';
     this.apiUsername = '';
     this.apiPassword = '';
     
@@ -180,10 +181,7 @@ class VoiceService {
 
     // Prima prova con l'API esterna
     try {
-      const requestBody: VoiceRequest = {
-        text: text.trim(),
-        format: 'mp3'
-      };
+      const requestBody: VoiceRequest = { text: text.trim() };
 
       console.log('[VoiceService] Tentativo chiamata API esterna:', {
         url: this.apiUrl,
@@ -191,10 +189,15 @@ class VoiceService {
         timestamp: new Date().toISOString()
       });
 
-      // Prepara gli headers - l'autenticazione è gestita dal proxy server-side
+      // Prepara gli headers - ai proxy è associato il token di sessione se presente
       const headers: Record<string, string> = {
         'Content-Type': 'application/json'
       };
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
 
       const response = await fetch(this.apiUrl, {
         method: 'POST',
@@ -210,8 +213,9 @@ class VoiceService {
       });
 
       if (!response.ok) {
-        // Se l'API non è disponibile (405, 404, etc.), usa il fallback al browser
-        if (response.status === 405 || response.status === 404 || response.status === 502) {
+        // Se il servizio vocale non è disponibile (quota, non configurato, errore proxy),
+        // usa la sintesi vocale del browser per non lasciare l'utente senza audio.
+        if ([401, 403, 404, 405, 429, 502, 503, 504].includes(response.status)) {
           console.warn(`[VoiceService] API vocale non disponibile (${response.status}). Utilizzo sintesi vocale del browser.`);
           this.apiUnavailable = true; // Marca l'API come non disponibile
           return await this.synthesizeWithBrowserFallback(text.trim());
@@ -238,7 +242,7 @@ class VoiceService {
       return audioBlob;
     } catch (error) {
       // Se è un errore di rete o di configurazione, usa il fallback al browser
-      if (error instanceof TypeError || error.message.includes('Failed to fetch')) {
+      if (error instanceof TypeError || (error instanceof Error && error.message.includes('Failed to fetch'))) {
         console.warn('[VoiceService] Errore di rete. Utilizzo sintesi vocale del browser.');
         this.apiUnavailable = true; // Marca l'API come non disponibile
         return await this.synthesizeWithBrowserFallback(text.trim());

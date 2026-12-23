@@ -1,58 +1,23 @@
-# Multi-stage build per ottimizzare le dimensioni dell'immagine
-
-# Stage 1: Build dell'applicazione
-FROM node:18-alpine AS builder
-
+FROM node:24-alpine AS builder
 WORKDIR /app
-
-# Definisci gli ARG per le variabili d'ambiente necessarie al build
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_ANON_KEY
-ARG VITE_MISTRAL_API_KEY
-ARG VITE_VOICE_API_USERNAME
-ARG VITE_VOICE_API_PASSWORD
-
-# Esporta le variabili d'ambiente per il processo di build
-ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
-ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
-ENV VITE_MISTRAL_API_KEY=$VITE_MISTRAL_API_KEY
-ENV VITE_VOICE_API_USERNAME=$VITE_VOICE_API_USERNAME
-ENV VITE_VOICE_API_PASSWORD=$VITE_VOICE_API_PASSWORD
-
-# Copia i file di configurazione delle dipendenze
+ARG VITE_AITINO_SUPABASE_URL
+ARG VITE_AITINO_SUPABASE_ANON_KEY
+ENV VITE_AITINO_SUPABASE_URL=$VITE_AITINO_SUPABASE_URL
+ENV VITE_AITINO_SUPABASE_ANON_KEY=$VITE_AITINO_SUPABASE_ANON_KEY
 COPY package*.json ./
-
-# Installa le dipendenze (incluse devDependencies per il build)
-RUN npm ci
-
-# Copia il codice sorgente
+RUN npm ci --include=dev
 COPY . .
-
-# Build dell'applicazione per la produzione
 RUN npm run build
 
-# Stage 2: Serve dell'applicazione con Nginx
-FROM nginx:alpine
-
-# Installa envsubst per la sostituzione delle variabili d'ambiente
-RUN apk add --no-cache gettext
-
-# Variabili d'ambiente per l'autenticazione API vocale
-ENV VITE_VOICE_API_USERNAME=""
-ENV VITE_VOICE_API_PASSWORD=""
-
-# Copia i file buildati dal stage precedente
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-# Copia la configurazione nginx come template
-COPY nginx.conf.template /etc/nginx/conf.d/default.conf.template
-
-# Copia lo script di avvio
-COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
-
-# Espone la porta 80
-EXPOSE 80
-
-# Usa lo script di avvio personalizzato
-CMD ["/docker-entrypoint.sh"]
+FROM node:24-alpine AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3001
+COPY package*.json ./
+RUN npm ci --omit=dev && mkdir -p .data && chown node:node .data
+COPY --from=builder /app/dist ./dist
+COPY server ./server
+USER node
+EXPOSE 3001
+HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "server/index.js"]

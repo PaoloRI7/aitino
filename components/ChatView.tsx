@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
-import { UserIcon, MistralIcon, SendIcon } from './IconComponents';
+import { UserIcon, SendIcon } from './IconComponents';
 // import { AudioPlayer } from './AudioPlayer'; // Rimosso per ottimizzazione
 import { logoAitino } from '../assets/images';
 

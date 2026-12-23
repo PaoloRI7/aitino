@@ -12,6 +12,7 @@ export interface UserProfile {
  * Ottiene il profilo dell'utente corrente con il numero di stelle
  */
 export async function getUserProfile(): Promise<UserProfile | null> {
+  if (!supabase) return null;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     
@@ -49,6 +50,7 @@ export async function getUserStars(): Promise<number> {
  * Incrementa le stelle dell'utente di un determinato numero
  */
 export async function incrementUserStars(amount: number = 1): Promise<boolean> {
+  if (!supabase) return false;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     
@@ -79,6 +81,7 @@ export async function incrementUserStars(amount: number = 1): Promise<boolean> {
  * Crea o aggiorna il profilo utente (chiamato automaticamente dal trigger)
  */
 export async function ensureUserProfile(): Promise<UserProfile | null> {
+  if (!supabase) return null;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     

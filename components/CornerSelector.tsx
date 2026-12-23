@@ -247,40 +247,12 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-4">
-        <button
-          onClick={onCancel}
-          className="px-3 py-2 h-10 rounded-lg bg-gray-200 hover:bg-gray-300 flex items-center justify-center"
-          type="button"
-        >
-          ← Indietro
-        </button>
-        <div className="flex flex-col sm:flex-row sm:ml-auto items-stretch sm:items-center gap-2">
-          <button
-            onClick={handleReset}
-            className="px-3 py-2 h-10 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 flex items-center justify-center"
-            type="button"
-          >
-            Reset
-          </button>
-          <button
-            onClick={handleConfirm}
-            className={`px-4 py-2 h-10 rounded-lg transition flex items-center justify-center ${
-              points.length === 4
-                ? "bg-green-600 hover:bg-green-700 text-white"
-                : "bg-gray-400 text-gray-200 cursor-not-allowed"
-            } ${isShaking ? "animate-[shake_0.4s_ease-in-out]" : ""}`}
-            type="button"
-          >
-            {points.length === 4 ? "✓ Conferma selezione" : `Seleziona ${4 - points.length} angoli`}
-          </button>
+      {/* Header - Solo titolo e istruzioni */}
+      <div className="flex flex-col items-center gap-2 mb-3">
+        <h2 className="text-xl font-bold text-gray-800">Seleziona i 4 angoli del documento</h2>
+        <div className="text-sm text-gray-600 text-center bg-blue-50 px-4 py-2 rounded-lg border border-blue-200">
+          <span className="font-semibold">💡 Suggerimento:</span> Clicca/tocca i 4 angoli in ordine (alto-sinistra, alto-destra, basso-destra, basso-sinistra). Trascina i pallini per rifinire la selezione.
         </div>
-      </div>
-      
-      {/* Istruzioni */}
-      <div className="text-sm text-gray-600 mb-4 text-center">
-        Clicca/tocca i 4 angoli del documento. Trascina i pallini per rifinire.
       </div>
 
       {/* Area di lavoro */}
@@ -339,12 +311,58 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
           ))}
         </svg>
 
-        {/* Messaggi */}
+        {/* Messaggi di errore */}
         {error && (
           <div className="absolute left-3 bottom-3 px-3 py-2 rounded-md bg-red-50 text-red-700 text-sm shadow">
             {error}
           </div>
         )}
+        </div>
+
+        {/* Bottoni in basso - Fissi e molto visibili */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-4 p-4 bg-white rounded-lg shadow-lg border-2 border-gray-200">
+          <button
+            onClick={onCancel}
+            className="px-4 py-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium flex items-center justify-center gap-2 transition-colors text-base"
+            type="button"
+          >
+            <span className="text-xl">←</span>
+            <span>Indietro</span>
+          </button>
+
+          <div className="flex-1 flex flex-col sm:flex-row gap-3">
+            <button
+              onClick={handleReset}
+              className="flex-1 px-4 py-3 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium flex items-center justify-center gap-2 transition-colors text-base border-2 border-amber-300"
+              type="button"
+            >
+              <span className="text-xl">🔄</span>
+              <span>Resetta Selezione</span>
+            </button>
+
+            <button
+              onClick={handleConfirm}
+              disabled={points.length !== 4}
+              className={`flex-1 px-6 py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-all text-lg ${
+                points.length === 4
+                  ? "bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-xl transform hover:scale-105"
+                  : "bg-gray-300 text-gray-500 cursor-not-allowed"
+              } ${isShaking ? "animate-[shake_0.4s_ease-in-out]" : ""}`}
+              type="button"
+            >
+              {points.length === 4 ? (
+                <>
+                  <span className="text-2xl">✓</span>
+                  <span>Conferma e Continua</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-xl">📍</span>
+                  <span>Seleziona {4 - points.length} angol{4 - points.length === 1 ? 'o' : 'i'}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -23,13 +23,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [error, setError] = useState<AuthError | null>(null);
 
     useEffect(() => {
-        if (!supabase) {
+        const client = supabase;
+        if (!client) {
             setLoading(false);
             return;
         }
 
         const getSession = async () => {
-            const { data: { session } } = await supabase.auth.getSession();
+            const { data: { session } } = await client.auth.getSession();
             setSession(session);
             setUser(session?.user ?? null);
             setLoading(false);
@@ -37,7 +38,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         
         getSession();
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
             setSession(session);
             setUser(session?.user ?? null);
         });

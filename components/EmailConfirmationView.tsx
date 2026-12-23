@@ -38,7 +38,7 @@ export const EmailConfirmationView: React.FC<EmailConfirmationViewProps> = ({
             {error && (
                 <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
                     <strong className="font-bold">Errore!</strong>
-                    <span className="block sm:inline ml-2">{translateAuthError(error.message)}</span>
+                    <span className="block sm:inline ml-2">{translateAuthError(error)}</span>
                 </div>
             )}
 
