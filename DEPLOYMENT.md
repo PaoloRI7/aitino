@@ -7,7 +7,7 @@ avviene su GitHub Actions e il server si limita a scaricare l'immagine già pron
 ## Come funziona
 
 ```
-GitHub (push su main)
+GitHub (push su master)
    └─> GitHub Actions: build immagine Docker (con le variabili VITE_* "cotte")
           └─> pubblica su GitHub Container Registry (ghcr.io)
                  └─> aaPanel Docker Compose: scarica l'immagine e la avvia
@@ -30,7 +30,7 @@ le API `/api/*`). Non c'è nginx dentro il container: il proxy è gestito da aaP
 ```bash
 git add .
 git commit -m "chore: prepara il deploy (immagine GHCR + compose aaPanel)"
-git push origin main
+git push origin master
 ```
 
 Il push fa partire automaticamente il workflow [.github/workflows/publish.yml](file:///c:/Users/pc/Dropbox/Condivisione%20File/aitino/.github/workflows/publish.yml).
@@ -118,7 +118,7 @@ Poi apri `https://aitino.russolillo.com` e prova registrazione + login.
 
 ## Aggiornare l'app
 
-1. Modifica il codice e fai `git push` su `main`.
+1. Modifica il codice e fai `git push` su `master`.
 2. Attendi che il workflow su GitHub Actions diventi verde.
 3. In aaPanel → Docker → Compose → **Pull & Recreate** (o **Update**) del progetto.
    Il container riparte con l'immagine nuova.

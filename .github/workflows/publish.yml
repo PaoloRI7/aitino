@@ -1,12 +1,12 @@
 name: Publish container image
 
-# Ogni push su main ricostruisce l'immagine e la pubblica su GitHub Container
+# Ogni push su master ricostruisce l'immagine e la pubblica su GitHub Container
 # Registry (GHCR). Il server aaPanel scarica solo l'immagine gia' pronta:
 # nessun build sul server, nessun software da installare sul PC.
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 jobs:
