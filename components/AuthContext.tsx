@@ -29,18 +29,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return;
         }
 
-        const getSession = async () => {
-            const { data: { session } } = await client.auth.getSession();
+        const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
             setSession(session);
             setUser(session?.user ?? null);
-            setLoading(false);
-        };
-        
-        getSession();
-
-        const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-            setSession(session);
-            setUser(session?.user ?? null);
+            if (event === 'INITIAL_SESSION') setLoading(false);
         });
 
         return () => subscription.unsubscribe();
@@ -88,15 +80,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const signOut = async () => {
         if (!supabase) {
-            setError(createNotConfiguredError());
-            return;
+            throw createNotConfiguredError();
         }
         setError(null);
         setLoading(true);
         try {
-            await supabase.auth.signOut();
-        } catch (error) {
-            console.error('Logout error:', error);
+            const { error } = await supabase.auth.signOut();
+            if (error) throw error;
         } finally {
             setLoading(false);
         }

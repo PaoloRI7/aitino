@@ -75,12 +75,19 @@ APP_ORIGINS=https://aitino.russolillo.com
 OPENROUTER_API_KEY=la_tua_chiave_openrouter
 SUPABASE_URL=https://gelioekyhrvtarksqnws.supabase.co
 SUPABASE_ANON_KEY=la_anon_key_del_progetto_aitino
+# Server only: sblocca la scheda "Iscritti" della dashboard (elenco utenti e
+# ruolo). Senza questa chiave la scheda mostra un avviso. Non metterla nel frontend.
+SUPABASE_SERVICE_ROLE_KEY=la_service_role_key_del_progetto_aitino
 
 AI_DAILY_LIMIT=45
 AI_MINUTE_LIMIT=15
 AI_USER_DAILY_LIMIT=12
 AI_MAX_ATTEMPTS=4
 AI_ALLOW_GUEST=false
+
+# Attiva la dashboard impostazioni (modelli per fase, modelli a pagamento, limiti).
+# Minimo 8 caratteri. Lascia vuoto per disattivarla.
+ADMIN_TOKEN=cambia-questa-stringa
 ```
 
 3. aaPanel → **Docker → Compose → Add Compose**: incolla il contenuto di
@@ -142,8 +149,51 @@ Non serve nessun build sul server.
 | `OPENROUTER_API_KEY` | chiave server-side, **mai** con prefisso `VITE_` |
 | `SUPABASE_URL` | URL del progetto Supabase |
 | `SUPABASE_ANON_KEY` | anon key (usata per validare i token di sessione) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only**: abilita la scheda **Iscritti** (elenco utenti e assegnazione ruolo). Vuoto = scheda disattivata |
 | `AI_DAILY_LIMIT` / `AI_MINUTE_LIMIT` / `AI_USER_DAILY_LIMIT` / `AI_MAX_ATTEMPTS` / `AI_ALLOW_GUEST` | quote |
 | `OPENROUTER_*_MODELS` / `OPENROUTER_SPEECH_VOICE` | opzionali (esistono i default) |
+| `ADMIN_TOKEN` | sblocca la dashboard impostazioni (menu → Impostazioni); vuoto = disattivata. Min 8 caratteri |
+
+## Dashboard impostazioni
+
+Dal menu utente → **Impostazioni** si apre la dashboard protetta da `ADMIN_TOKEN`
+(inserito una volta e conservato in `sessionStorage`). Ha due schede:
+**Impostazioni** e **Iscritti**.
+
+### Scheda Impostazioni
+
+Senza toccare il `.env`, puoi:
+
+- scegliere quali modelli OpenRouter usare per ogni fase (**visione/OCR**, **testo**,
+  **chat**, **voce/TTS**) e riordinarli (l'ordine è la sequenza dei tentativi);
+- attivare i **modelli a pagamento** per evitare i limiti dei pool gratuiti condivisi
+  (finché l'interruttore è spento AiTino non spende mai credito);
+- modificare i **prompt** del tutor (**studio** e **chat**). Nel prompt di studio i
+  segnaposto `{{quiz}}`, `{{flashcards}}` e `{{keyPoints}}` vengono sostituiti con i
+  conteggi configurati;
+- impostare il **numero di domande del quiz**, di **flashcard** e di **punti chiave**
+  generati;
+- definire i **piani/ruoli** (**Gratuito**, **Premium**): **pagine massime per
+  caricamento** e **richieste AI al giorno per utente**;
+- regolare **tentativi per richiesta** e i tre **limiti** globali (giornaliero, al minuto, per utente);
+- vedere la **quota** residua e ripristinare i valori predefiniti.
+
+Le modifiche sono salvate su SQLite e diventano attive subito, senza riavvio.
+Nel `.env` restano ammessi solo ID `:free`: i modelli a pagamento si scelgono qui.
+
+### Scheda Iscritti
+
+Richiede `SUPABASE_SERVICE_ROLE_KEY` sul server (vedi `.env.example`). Mostra
+l'elenco degli iscritti (email, data di registrazione, ultimo accesso, stato di
+conferma) e consente di **assegnare il ruolo** (Gratuito/Premium). Il ruolo è
+scritto nei **metadati applicativi** di Supabase (`app_metadata.role`), quindi
+l'utente non può autoassegnarselo. Il ruolo determina il limite di pagine e la
+quota giornaliera visti dall'app. Senza la service role key la scheda avvisa e
+l'API risponde `503 ADMIN_USERS_UNAVAILABLE`.
+
+> Dopo aver cambiato ruolo a un utente, l'app aggiorna il limite di pagine alla
+> successiva apertura/refresh (la lettura avviene da `GET /api/me`).
+
 
 ## Note importanti
 
@@ -160,6 +210,7 @@ Non serve nessun build sul server.
 | UI carica ma le API danno errore CORS | `APP_ORIGINS` non contiene il dominio | aggiungi `https://aitino.russolillo.com` e riavvia il container |
 | `aiConfigured:false` in `/api/health` | `OPENROUTER_API_KEY` mancante/vuota | valorizzala nel `.env` del server |
 | `authConfigured:false` | `SUPABASE_URL`/`SUPABASE_ANON_KEY` mancanti | valorizzale nel `.env` del server |
+| La scheda **Iscritti** mostra un avviso / risponde `ADMIN_USERS_UNAVAILABLE` | manca `SUPABASE_SERVICE_ROLE_KEY` | valorizzala nel `.env` del server e riavvia il container |
 | Gli utenti non riescono ad accedere dopo la registrazione | conferma email attiva su Supabase | disattivala in Authentication → Email |
 | aaPanel non scarica l'immagine | pacchetto GHCR privato | rendilo Public oppure configura il login GHCR sul server |
 | Il container riparte in loop | errore di avvio/config | controlla i log del container in aaPanel |

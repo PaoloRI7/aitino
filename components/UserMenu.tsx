@@ -1,9 +1,9 @@
 import React from 'react';
-import { LibraryIcon, InfoIcon, PlusCircleIcon, LogOutIcon, LogInIcon, UserPlusIcon, RotateCwIcon } from './IconComponents';
+import { LibraryIcon, InfoIcon, PlusCircleIcon, LogOutIcon, LogInIcon, UserPlusIcon, RotateCwIcon, SettingsIcon } from './IconComponents';
 import { useAuth } from './AuthContext';
 
 interface UserMenuProps {
-    onNavigate: (view: 'library' | 'credits') => void;
+    onNavigate: (view: 'library' | 'credits' | 'admin') => void;
     onNewSession: () => void;
     onAuthClick: (mode: 'login' | 'register') => void;
     onClose: () => void;
@@ -45,6 +45,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onNavigate, onNewSession, on
                             <InfoIcon className="w-5 h-5 text-slate-500"/>
                             <span>Crediti</span>
                         </button>
+                        <button onClick={() => onNavigate('admin')} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+                            <SettingsIcon className="w-5 h-5 text-slate-500"/>
+                            <span>Impostazioni</span>
+                        </button>
                         <button onClick={handleAppRefresh} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
                             <RotateCwIcon className="w-5 h-5 text-slate-500"/>
                             <span>Aggiornamento</span>
@@ -70,6 +74,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onNavigate, onNewSession, on
                     <button onClick={() => onNavigate('credits')} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
                         <InfoIcon className="w-5 h-5 text-slate-500"/>
                         <span>Crediti</span>
+                    </button>
+                    <button onClick={() => onNavigate('admin')} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
+                        <SettingsIcon className="w-5 h-5 text-slate-500"/>
+                        <span>Impostazioni</span>
                     </button>
                     <button onClick={handleAppRefresh} className="flex items-center gap-3 w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors">
                         <RotateCwIcon className="w-5 h-5 text-slate-500"/>

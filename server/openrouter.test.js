@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "./store.js";
 import { OpenRouter, freeTextModel } from "./openrouter.js";
-import { parseStudy, studyRequest, chatRequest } from "./schemas.js";
+import { defaultSettings, normalizeSettings } from "./settings.js";
+import { parseStudy, studyRequest, chatRequest, renderStudyPrompt } from "./schemas.js";
 
 const valid = {
   title: "Acqua",
@@ -191,6 +192,64 @@ test("daily provider limit stops model rotation", async () => {
   assert.equal(calls, 1);
   store.close();
 });
+test("shared provider limits trigger fallback and expose cooldown once all models are busy", async (t) => {
+  let calls = 0;
+  const { router, store } = setup(async (url) =>
+    url.endsWith("/models")
+      ? json({ data: catalog })
+      : (++calls,
+        new Response(
+          JSON.stringify({
+            error: {
+              message: "shared daily limit",
+              metadata: { limit_source: "upstream_provider_shared_pool" },
+            },
+          }),
+          { status: 429, headers: { "Retry-After": "30" } },
+        )),
+  );
+  t.after(() => store.close());
+  const input = { text: "Documento", images: [] };
+  await assert.rejects(router.run("text", input, "a"), {
+    status: 503,
+    code: "AI_UNAVAILABLE",
+    retryAfter: 30,
+  });
+  await assert.rejects(router.run("text", input, "a"), {
+    status: 503,
+    code: "AI_UNAVAILABLE",
+  });
+  assert.equal(calls, 2);
+  assert.equal(store.usage().used, 2);
+});
+
+test("a broken catalog returns a retryable error without charging quota", async (t) => {
+  const { router, store } = setup(
+    async () => new Response("<html>Unavailable</html>"),
+  );
+  t.after(() => store.close());
+  await assert.rejects(
+    router.run("text", { text: "Documento", images: [] }, "a"),
+    { status: 503, code: "CATALOG_UNAVAILABLE", retryAfter: 30 },
+  );
+  assert.equal(store.usage().used, 0);
+});
+
+test("incomplete model output is distinguished from provider downtime", async (t) => {
+  const { router, store } = setup(async (url) =>
+    url.endsWith("/models")
+      ? json({ data: catalog })
+      : json({
+          choices: [{ finish_reason: "length", message: { content: "{" } }],
+        }),
+  );
+  t.after(() => store.close());
+  await assert.rejects(
+    router.run("text", { text: "Documento", images: [] }, "a"),
+    { status: 503, code: "AI_INCOMPLETE" },
+  );
+  assert.equal(store.usage().used, 2);
+});
 test("TTS filters out paid models and shares text quota; successful audio cached", async () => {
   const speech = (id) => ({
     id,
@@ -255,4 +314,183 @@ test("quota survives restart and rolling window does not reset at midnight", () 
     store.close();
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("dashboard settings reject paid ids until paid models are enabled", () => {
+  assert.throws(
+    () => normalizeSettings({ models: { text: ["openai/gpt-4o"] } }),
+    /pagamento/,
+  );
+  const enabled = normalizeSettings({
+    models: { text: ["openai/gpt-4o"] },
+    allowPaidModels: true,
+  });
+  assert.equal(enabled.allowPaidModels, true);
+  assert.deepEqual(enabled.models.text, ["openai/gpt-4o"]);
+  // Le altre fasi restano sui valori predefiniti.
+  assert.deepEqual(enabled.models.vision, defaultSettings().models.vision);
+  assert.throws(
+    () => normalizeSettings({ models: { text: [] } }),
+    /almeno un modello/,
+  );
+  assert.throws(() => normalizeSettings({ maxAttempts: 99 }), /tentativi/);
+  assert.throws(
+    () => normalizeSettings({ limits: { daily: 0 } }),
+    /limite "daily"/,
+  );
+});
+
+test("paid models run only after the dashboard enables them", async (t) => {
+  const store = new Store(":memory:");
+  const settings = {
+    models: {
+      text: ["openai/gpt-4o"],
+      vision: [],
+      chat: [],
+      speech: [],
+    },
+    allowPaidModels: true,
+    maxAttempts: 3,
+    limits: { daily: 45, minute: 15, perUser: 12 },
+  };
+  let request = null;
+  const router = new OpenRouter({
+    key: "test-only",
+    store,
+    settings,
+    models: { text: [], vision: [], speech: [] },
+    fetcher: async (url, options) => {
+      if (url.endsWith("/models"))
+        return json({
+          data: [model("test/best:free"), model("openai/gpt-4o", true, "0.01")],
+        });
+      request = JSON.parse(options.body);
+      return json({
+        model: request.model,
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(valid) },
+          },
+        ],
+      });
+    },
+  });
+  t.after(() => store.close());
+  const result = await router.run("text", { text: "Documento", images: [] }, "a");
+  assert.equal(request.model, "openai/gpt-4o");
+  // Senza il limite di prezzo il provider puo' spendere credito.
+  assert.equal(request.provider.max_price, undefined);
+  assert.equal(result.model, "openai/gpt-4o");
+});
+
+test("without the dashboard toggle the same paid model is never used", async (t) => {
+  const store = new Store(":memory:");
+  const router = new OpenRouter({
+    key: "test-only",
+    store,
+    fetcher: async (url) =>
+      url.endsWith("/models")
+        ? json({ data: [model("openai/gpt-4o", true, "0.01")] })
+        : assert.fail("Nessuna richiesta al provider era attesa"),
+  });
+  t.after(() => store.close());
+  await assert.rejects(
+    router.run("text", { text: "Documento", images: [] }, "a"),
+    { code: "NO_COMPATIBLE_MODEL" },
+  );
+  assert.equal(store.usage().used, 0);
+});
+
+test("dashboard settings validate prompts, counts, and role limits", () => {
+  const next = normalizeSettings({
+    prompts: { study: "Nuovo prompt {{quiz}}", chat: "Tutor breve" },
+    counts: { quiz: 8, flashcards: 10, keyPoints: 6 },
+    roles: {
+      free: { maxPages: 2, perUser: 5 },
+      premium: { maxPages: 10, perUser: 100 },
+    },
+  });
+  assert.equal(next.prompts.study, "Nuovo prompt {{quiz}}");
+  assert.deepEqual(next.counts, { quiz: 8, flashcards: 10, keyPoints: 6 });
+  assert.deepEqual(next.roles.free, { maxPages: 2, perUser: 5 });
+  assert.deepEqual(next.roles.premium, { maxPages: 10, perUser: 100 });
+  // Un aggiornamento parziale mantiene le altre sezioni sui valori correnti.
+  assert.deepEqual(next.limits, defaultSettings().limits);
+  assert.throws(
+    () => normalizeSettings({ prompts: { study: "   " } }),
+    /prompt "study"/,
+  );
+  assert.throws(() => normalizeSettings({ counts: { quiz: 1 } }), /"quiz"/);
+  assert.throws(
+    () => normalizeSettings({ roles: { free: { maxPages: 0 } } }),
+    /free\.maxPages/,
+  );
+});
+
+test("study prompt placeholders follow the configured counts", () => {
+  assert.equal(
+    renderStudyPrompt("quiz={{quiz}} carte={{flashcards}} punti={{keyPoints}}", {
+      quiz: 7,
+      flashcards: 9,
+      keyPoints: 5,
+    }),
+    "quiz=7 carte=9 punti=5",
+  );
+  // I segnaposto sconosciuti restano intatti; i valori mancanti usano il default.
+  assert.equal(renderStudyPrompt("x={{altro}}"), "x={{altro}}");
+  assert.equal(renderStudyPrompt("q={{quiz}}"), "q=5");
+});
+
+test("role per-user limit is enforced on reserve and stays isolated per actor", () => {
+  const store = new Store(":memory:", { daily: 100, minute: 15, perUser: 12 });
+  store.reserve("a", Date.now(), 1);
+  assert.throws(() => store.reserve("a", Date.now(), 1), /tuo budget/);
+  // Un secondo utente con un limite di ruolo più alto non è penalizzato.
+  store.reserve("b", Date.now(), 5);
+  assert.equal(store.usage().used, 2);
+  store.close();
+});
+
+test("configured prompt and counts reach the model request", async (t) => {
+  const store = new Store(":memory:");
+  let request = null;
+  const router = new OpenRouter({
+    key: "test-only",
+    store,
+    settings: {
+      models: { text: ["test/best:free"], vision: [], chat: [], speech: [] },
+      allowPaidModels: false,
+      maxAttempts: 1,
+      limits: { daily: 45, minute: 15, perUser: 12 },
+      prompts: { study: "PROMPT-DASHBOARD con {{quiz}} domande", chat: "TUTOR" },
+      counts: { quiz: 7, flashcards: 6, keyPoints: 4 },
+      roles: {
+        free: { maxPages: 4, perUser: 12 },
+        premium: { maxPages: 8, perUser: 60 },
+      },
+    },
+    fetcher: async (url, options) => {
+      if (url.endsWith("/models")) return json({ data: catalog });
+      request = JSON.parse(options.body);
+      return json({
+        model: request.model,
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(valid) },
+          },
+        ],
+      });
+    },
+  });
+  t.after(() => store.close());
+  await router.run(
+    "text",
+    { text: "Documento di prova sufficientemente lungo.", images: [] },
+    "a",
+    undefined,
+    { perUserLimit: 12 },
+  );
+  assert.match(request.messages[0].content, /PROMPT-DASHBOARD con 7 domande/);
 });

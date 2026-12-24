@@ -24,6 +24,7 @@ services:
       AI_USER_DAILY_LIMIT: ${AI_USER_DAILY_LIMIT:-12}
       AI_MAX_ATTEMPTS: ${AI_MAX_ATTEMPTS:-4}
       AI_ALLOW_GUEST: ${AI_ALLOW_GUEST:-false}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     volumes:
       - aitino-data:/app/.data
 

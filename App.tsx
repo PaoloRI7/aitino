@@ -11,16 +11,17 @@ import { StudyAids } from './components/StudyAids';
 import { Loader } from './components/Loader';
 import { MiniGame } from './components/MiniGame';
 import { processImageWithCorners } from './services/imageProcessor';
-import { generateStudyAids, startChatSession, continueChatStream, endChatSession } from './services/geminiService';
+import { AiRequestError, generateStudyAids, startChatSession, sendChatMessage, endChatSession, MAX_STUDY_PAGES, fetchAccountLimits } from './services/geminiService';
 import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
 import { PlusCircleIcon, SaveIcon } from './components/IconComponents';
 import { CornerSelector } from './components/CornerSelector';
 import { AnimatedBackground } from './components/AnimatedBackground';
 import { resizeImage } from './services/imageResizer';
 import { LibraryView } from './components/LibraryView';
-import { saveSession as saveSessionToStorage, getSessions, uploadPageImage, getSessionById } from './services/storageService';
+import { saveSession as saveSessionToStorage, getSessionById } from './services/storageService';
 import { UserMenu } from './components/UserMenu';
 import { CreditsView } from './components/CreditsView';
+import { AdminView } from './components/AdminView';
 import { BottomNavBar, ActiveTab } from './components/BottomNavBar';
 import { ConfirmationModal } from './components/ConfirmationModal';
 import { PromptModal } from './components/PromptModal';
@@ -29,7 +30,6 @@ import { useAuth } from './components/AuthContext';
 import { AuthView } from './components/AuthView';
 import { translateSupabaseError } from './utils/errorTranslations';
 import { useUserStars } from './services/starsService';
-import { voiceService } from './services/voiceService';
 import { 
   saveCurrentSession, 
   loadCurrentSession, 
@@ -41,7 +41,7 @@ import { analytics } from './services/analytics';
 import { logoAitino, dinoAitino } from './assets/images';
 
 
-type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits';
+type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admin';
 
 interface ImageToCrop {
     url: string;
@@ -51,8 +51,12 @@ interface ImageToCrop {
 const MAX_FILE_SIZE_MB = 20;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
+function describeAiError(error: unknown) {
+  return error instanceof AiRequestError ? error : new AiRequestError('Non è stato possibile completare la richiesta. Riprova.');
+}
+
 export default function App() {
-  const { user, signOut, error, loading } = useAuth();
+  const { user, session, signOut, loading } = useAuth();
   const { stars, loading: starsLoading, refreshStars } = useUserStars();
   const [mainView, setMainView] = useState<MainView>('upload'); // 'splash' disabilitata temporaneamente
   const [previousMainView, setPreviousMainView] = useState<MainView>('upload');
@@ -63,11 +67,16 @@ export default function App() {
   const [isAIProcessing, setIsAIProcessing] = useState<boolean>(false); // For AI image processing
   const [isProcessingComplete, setIsProcessingComplete] = useState<boolean>(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [retryAction, setRetryAction] = useState<(() => void) | null>(null);
-  const [countdown, setCountdown] = useState(0);
-  const [countdownStarted, setCountdownStarted] = useState(false);
+  const [studyError, setStudyError] = useState<AiRequestError | null>(null);
+  const [chatError, setChatError] = useState<{ error: AiRequestError; question: string } | null>(null);
+  const [retryAt, setRetryAt] = useState(0);
+  const [rejectedToken, setRejectedToken] = useState<string | null>(null);
+  const studyRunning = useRef(false);
+  const chatRunning = useRef(false);
+  const chatRevision = useRef(0);
   
   const [processedPages, setProcessedPages] = useState<ProcessedPage[]>([]);
+  const [maxPages, setMaxPages] = useState<number>(MAX_STUDY_PAGES);
   const [studyContent, setStudyContent] = useState<StudyContent | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [sessionTitle, setSessionTitle] = useState<string>('');
@@ -81,14 +90,8 @@ export default function App() {
   
   const [authView, setAuthView] = useState<'login' | 'register' | null>(null);
   const [logoutFeedback, setLogoutFeedback] = useState(false);
-  const [sessionRecovered, setSessionRecovered] = useState(false);
+  const [sessionRestored, setSessionRestored] = useState(false);
   const [showRecoveryMessage, setShowRecoveryMessage] = useState(false);
-  const [showAudioWaitMessage, setShowAudioWaitMessage] = useState(false);
-  
-  // Stati per il bottone di salvataggio
-  const [isAudioReady, setIsAudioReady] = useState(false);
-  const [isAudioGenerating, setIsAudioGenerating] = useState(false);
-
   const [confirmation, setConfirmation] = useState<{
     title: string;
     message: React.ReactNode;
@@ -122,12 +125,22 @@ export default function App() {
     };
   }, []);
 
-
+  // Limite di pagine in base al ruolo dell'iscritto (dal server).
+  useEffect(() => {
+    let active = true;
+    fetchAccountLimits().then((limits) => {
+      if (active && limits) setMaxPages(limits.maxPages);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // Recupero automatico della sessione al caricamento
   useEffect(() => {
     const savedSession = loadCurrentSession();
-    if (savedSession && !sessionRecovered) {
+    setSessionRestored(true);
+    if (savedSession) {
       setProcessedPages(savedSession.processedPages);
       setStudyContent(savedSession.studyContent);
       setSessionTitle(savedSession.studyContent?.title || '');
@@ -137,15 +150,14 @@ export default function App() {
       
       if (savedSession.studyContent) {
         setMainView('studying');
+        startChatSession(savedSession.studyContent.fullText);
       }
       
-      setSessionRecovered(true);
       setShowRecoveryMessage(true);
-      
-      // Nascondi il messaggio dopo 5 secondi
-      setTimeout(() => setShowRecoveryMessage(false), 5000);
+      const timer = setTimeout(() => setShowRecoveryMessage(false), 5000);
+      return () => clearTimeout(timer);
     }
-  }, [sessionRecovered]);
+  }, []);
 
   // Gestione dei parametri URL per sessioni condivise
   useEffect(() => {
@@ -175,7 +187,8 @@ export default function App() {
 
   // Salvataggio automatico della sessione quando cambiano i dati
   useEffect(() => {
-    if (sessionRecovered && (processedPages.length > 0 || studyContent || chatHistory.length > 0)) {
+    if (!sessionRestored) return;
+    if (processedPages.length > 0 || studyContent || chatHistory.length > 0) {
       saveCurrentSession({
         processedPages,
         studyContent,
@@ -183,8 +196,10 @@ export default function App() {
         currentSessionId,
         activeTab
       });
+    } else {
+      clearCurrentSession();
     }
-  }, [processedPages, studyContent, chatHistory, currentSessionId, activeTab, sessionRecovered]);
+  }, [processedPages, studyContent, chatHistory, currentSessionId, activeTab, sessionRestored]);
 
   // Setup avviso per aggiornamento pagina
   useEffect(() => {
@@ -197,24 +212,6 @@ export default function App() {
     return removeWarning;
   }, [processedPages, studyContent, chatHistory]);
 
-  // Gestione stato audio per il bottone di salvataggio
-  useEffect(() => {
-    if (studyContent) {
-      const summaryText = studyContent.summary || '';
-      setIsAudioReady(!!studyContent.audioUrl || voiceService.isAudioCached(summaryText));
-      setIsAudioGenerating(voiceService.isAudioGenerating(summaryText));
-      
-      if (!studyContent.audioUrl && !voiceService.isAudioCached(summaryText)) {
-        const handleAudioReady = (audioUrl: string | null) => {
-          setIsAudioReady(!!audioUrl);
-          setIsAudioGenerating(false);
-        };
-        
-        voiceService.onAudioReady(summaryText, handleAudioReady);
-      }
-    }
-  }, [studyContent]);
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
         if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -226,31 +223,10 @@ export default function App() {
   }, []);
   
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-
-    // Start countdown when retry action is set and countdown not yet started
-    if (retryAction && !countdownStarted) {
-        console.log('[App] Avvio countdown per retry automatico');
-        setCountdown(3);
-        setCountdownStarted(true);
-    }
-    // Decrementa countdown
-    else if (countdown > 0) {
-        timer = setTimeout(() => setCountdown(c => c - 1), 1000);
-    }
-    // Countdown terminato, esegui automaticamente il retry
-    else if (countdown === 0 && countdownStarted && retryAction) {
-        console.log('[App] Countdown terminato, eseguo retry automatico');
-        const actionToRetry = retryAction;
-        setRetryAction(null);
-        setLocalError(null);
-        setCountdownStarted(false);
-        // Esegui il retry dopo un breve delay per permettere al UI di aggiornarsi
-        setTimeout(() => actionToRetry(), 100);
-    }
-
+    if (!retryAt) return;
+    const timer = setTimeout(() => setRetryAt(0), Math.max(0, retryAt - Date.now()));
     return () => clearTimeout(timer);
-  }, [retryAction, countdown, countdownStarted]);
+  }, [retryAt]);
 
   const navigateTo = useCallback((view: MainView) => {
     setPreviousMainView(mainView);
@@ -292,18 +268,23 @@ export default function App() {
 
   useEffect(() => {
       // Chiudi solo se login riuscito (utente presente e non in caricamento)
-      if (user && authView && !loading) {
+      if (user && authView && !loading && session?.access_token !== rejectedToken) {
           setAuthView(null);
       }
-  }, [user, authView, loading]);
+  }, [user, authView, loading, session?.access_token, rejectedToken]);
 
+  const needsLogin = !session || session.access_token === rejectedToken;
+  const rememberAiError = useCallback((error: AiRequestError) => {
+    if (error.retryAt) setRetryAt(previous => Math.max(previous, error.retryAt));
+    if (error.status === 401) setRejectedToken(session?.access_token ?? null);
+  }, [session?.access_token]);
 
   const handleFileSelect = useCallback(async (file: File) => {
     if (imageToCrop) imageToCrop.bitmap.close();
     setImageToCrop(null);
     setIsProcessing(true);
     setLocalError(null);
-    setRetryAction(null);
+    setStudyError(previous => previous?.status === 401 ? previous : null);
 
     // Track file upload attempt
     analytics.trackUserInteraction('file_upload_start', 'image_file', 'upload');
@@ -366,21 +347,24 @@ export default function App() {
 
   const handleRemovePage = useCallback((id: string) => {
     setProcessedPages(prev => prev.filter(p => p.id !== id));
+    setStudyError(previous => previous?.status === 401 ? previous : null);
   }, []);
 
   const handleStartStudy = useCallback(async () => {
-    if (processedPages.length === 0) return;
+    if (!processedPages.length || studyRunning.current || isAIProcessing || loading || retryAt > Date.now()) return;
+    if (studyError?.status === 401 && needsLogin) {
+      setAuthView('login');
+      return;
+    }
+    studyRunning.current = true;
 
     // Track study session start
     analytics.trackStudyAction('study_session_start');
 
     setIsAIProcessing(true);
+    setIsProcessingComplete(false);
     setLocalError(null);
-    setRetryAction(null);
-    setStudyContent(null);
-    setChatHistory([]);
-    setCurrentSessionId(null);
-    setActiveTab('summary');
+    setStudyError(null);
 
     try {
       const imagesBase64 = processedPages.map(p => p.base64);
@@ -390,6 +374,10 @@ export default function App() {
       const summaryHtml = convertMarkdownBold(summary);
       setStudyContent({ title, fullText, summary, summaryHtml, flashcards, quiz, keyPoints });
       setSessionTitle(title || 'Sessione di Studio');
+      setCurrentSessionId(null);
+      setActiveTab('summary');
+      setChatError(null);
+      chatRevision.current++;
 
       // Create initial chat history with context for the AI
       const systemPromptText = `Sei AiTino, un tutor IA esperto. 
@@ -415,57 +403,55 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
       setChatHistory([displaySystemMessage]);
       
       navigateTo('studying');
+      setIsProcessingComplete(true);
       analytics.trackStudyAction('study_content_generated');
     } catch (e) {
-      console.error(e);
-      setLocalError('Impossibile generare il materiale di studio. La connessione con i server magici è fallita.');
-      setRetryAction(() => () => handleStartStudy());
+      const failure = describeAiError(e);
+      rememberAiError(failure);
+      setStudyError(failure);
+      setIsAIProcessing(false);
     } finally {
-      setIsProcessingComplete(true);
-      // setIsLoading(false) verrà chiamato quando l'utente sceglie di uscire dal gioco
+      studyRunning.current = false;
     }
-  }, [processedPages, navigateTo]);
+  }, [processedPages, isAIProcessing, loading, retryAt, studyError, needsLogin, navigateTo, rememberAiError]);
 
   const handleSendMessage = useCallback(async (message: string) => {
-    if (isAnswering) return;
+    if (chatRunning.current || loading) return;
+    if ((chatError?.error.status === 401 && needsLogin) || retryAt > Date.now()) {
+      setChatError({ error: chatError?.error ?? new AiRequestError('Attendi prima di inviare un’altra domanda.'), question: message });
+      if (chatError?.error.status === 401 && needsLogin) setAuthView('login');
+      return;
+    }
+    chatRunning.current = true;
+    const revision = chatRevision.current;
     
     // Track chat message
     analytics.trackChatMessage('user');
     
     setIsAnswering(true);
+    setChatError(null);
     const newUserMessage: ChatMessage = { role: 'user', text: message };
     setChatHistory(prev => [...prev, newUserMessage]);
     
     try {
-        const responseStream = await continueChatStream(message);
-        
-        let modelResponseText = '';
-        setChatHistory(prev => [...prev, { role: 'model', text: '' }]);
-        
-        for await (const chunk of responseStream) {
-            const chunkText = chunk.text;
-            if (chunkText) {
-                modelResponseText += chunkText;
-                setChatHistory(prev => {
-                    const newHistory = [...prev];
-                    if (newHistory.length > 0 && newHistory[newHistory.length - 1].role === 'model') {
-                        newHistory[newHistory.length - 1].text = modelResponseText;
-                    }
-                    return newHistory;
-                });
-            }
-        }
+        const text = await sendChatMessage(message);
+        if (chatRevision.current === revision) setChatHistory(prev => [...prev, { role: 'model', text }]);
     } catch (e) {
-        const errorText = e instanceof Error ? e.message : 'Si è verificato un errore sconosciuto.';
-        setChatHistory(prev => [...prev, { role: 'model', text: `Scusa, ho riscontrato un errore: ${errorText}` }]);
+        if (chatRevision.current !== revision) return;
+        const failure = describeAiError(e);
+        rememberAiError(failure);
+        setChatHistory(prev => prev.at(-1) === newUserMessage ? prev.slice(0, -1) : prev);
+        setChatError({ error: failure, question: message });
     } finally {
+        chatRunning.current = false;
         setIsAnswering(false);
     }
-}, [isAnswering]);
+}, [loading, chatError, needsLogin, retryAt, rememberAiError]);
 
 
   const resetStateAndGoToUpload = () => {
     if (imageToCrop) imageToCrop.bitmap.close();
+    chatRevision.current++;
     endChatSession();
     clearCurrentSession(); // Pulisce il localStorage
     setImageToCrop(null);
@@ -475,29 +461,16 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
     setIsProcessing(false);
     setIsLoading(false);
     setLocalError(null);
-    setRetryAction(null);
-    setCountdown(0);
+    setStudyError(null);
+    setChatError(null);
     setProcessedPages([]);
     setStudyContent(null);
     setChatHistory([]);
     setCurrentSessionId(null);
-    setSessionRecovered(false); // Reset del flag di recupero
   };
   
-  const handleRetry = () => {
-    if (!retryAction) return;
-
-    const actionToRetry = retryAction;
-    setLocalError(null);
-    setRetryAction(null);
-    setCountdown(0);
-    setCountdownStarted(false);
-
-    actionToRetry();
-  };
-
   const handleSaveSession = useCallback(async (): Promise<void> => {
-    if (!studyContent || processedPages.length === 0) return;
+    if (!studyContent) return;
     if (!user) {
         setConfirmation({
           title: "Accesso Richiesto",
@@ -516,76 +489,40 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         return;
     }
 
-    setIsLoading(true);
-  
-    return new Promise(async (resolve) => {
-      if (!currentSessionId) {
-          setPrompt({
-              title: "Salva Sessione di Studio",
-              message: "Inserisci un titolo per questa sessione:",
-              defaultValue: studyContent?.title || 'Sessione di Studio',
-              confirmText: "Salva",
-              onConfirm: async (title) => {
-                  setPrompt(null);
-                  if (!title.trim()) {
-                      setIsProcessingComplete(true);
-                      resolve();
-                      return;
-                  };
-  
-                  const session = {
-                      title,
-                      pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
-                      content: studyContent,
-                  };
-                  const savedSession = await saveSessionToStorage(user, session);
-                  setCurrentSessionId(savedSession.id);
-                  // Aggiorna le stelle dopo aver salvato una nuova sessione
-                  await refreshStars();
-                  setIsLoading(false);
-                  resolve();
-              },
-              onCancel: () => {
-                  setPrompt(null);
-                  setIsProcessingComplete(true);
-                  resolve();
-              }
-          });
-      } else {
-          // Per sessioni esistenti, aggiorna direttamente senza chiedere il titolo
-          try {
-            const sessions = await getSessions(user);
-            const currentSessionData = sessions.find(s => s.id === currentSessionId);
-            
-            const session = {
-              id: currentSessionId,
-              title: currentSessionData?.title || 'Sessione Aggiornata',
-              pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
-              content: studyContent,
-            };
-            await saveSessionToStorage(user, session);
-            
-            // Feedback di successo
-            setConfirmation({
-              title: "Sessione Aggiornata",
-              message: "La tua sessione è stata aggiornata con successo!",
-              confirmText: "OK",
-              onConfirm: () => setConfirmation(null),
-              onCancel: () => setConfirmation(null)
-            });
-            
-            setIsLoading(false);
-            resolve();
-          } catch(e) {
-             setLocalError("Impossibile aggiornare la sessione: " + translateSupabaseError((e as Error).message));
-             setIsLoading(false);
-             resolve();
-          } finally {
-             setIsProcessingComplete(true);
-          }
+    const persist = async (title: string) => {
+      if (!title.trim()) return;
+      setLocalError(null);
+      setIsLoading(true);
+      try {
+        const saved = await saveSessionToStorage(user, {
+          id: currentSessionId ?? undefined,
+          title: title.trim(),
+          pages: processedPages.length ? processedPages.map(p => ({ publicUrl: p.publicUrl || '' })) : undefined,
+          content: studyContent,
+        });
+        setCurrentSessionId(saved.id);
+        setSessionTitle(saved.title);
+        if (!currentSessionId) void refreshStars().catch(() => {});
+      } catch (e) {
+        setLocalError('Impossibile salvare la sessione. ' + (e instanceof Error ? translateSupabaseError(e.message) : 'Riprova.'));
+      } finally {
+        setIsLoading(false);
       }
-    });
-  }, [studyContent, processedPages, currentSessionId, user]);
+    };
+
+    if (currentSessionId) {
+      await persist(sessionTitle || studyContent.title || 'Sessione di Studio');
+    } else {
+      setPrompt({
+        title: 'Salva Sessione di Studio',
+        message: 'Inserisci un titolo per questa sessione:',
+        defaultValue: studyContent.title || 'Sessione di Studio',
+        confirmText: 'Salva',
+        onConfirm: (title) => { setPrompt(null); void persist(title); },
+        onCancel: () => setPrompt(null),
+      });
+    }
+  }, [studyContent, processedPages, currentSessionId, user, sessionTitle, refreshStars]);
 
   const handleShareSession = async () => {
     // Se l'utente non è loggato, mostra la modale di autenticazione
@@ -607,7 +544,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
           id: currentSessionId,
           title: studyContent.title || 'Sessione di Studio',
           content: studyContent,
-          pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
+          pages: processedPages.length ? processedPages.map(p => ({ publicUrl: p.publicUrl || '' })) : undefined,
           is_public: true
         });
       }
@@ -629,8 +566,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         alert('Messaggio copiato negli appunti! Incollalo e condividilo con i tuoi amici per aiutarli a studiare meglio! 🎉');
       }
     } catch (error) {
-      console.error('Errore durante la condivisione:', error);
-      alert('Errore durante la condivisione della sessione.');
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        setLocalError('Impossibile condividere la sessione. Riprova.');
     }
   };
 
@@ -679,7 +616,7 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
           id: sessionId,
           title: sessionTitle,
           content: studyContent,
-          pages: processedPages.map(p => ({ publicUrl: p.publicUrl || '' })), // Salva il numero corretto di pagine
+          pages: processedPages.length ? processedPages.map(p => ({ publicUrl: p.publicUrl || '' })) : undefined,
           is_public: true
         });
       }
@@ -701,8 +638,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         alert('Messaggio copiato negli appunti! Incollalo e condividilo con i tuoi amici per aiutarli a studiare meglio! 🎉');
       }
     } catch (error) {
-      console.error('Errore durante la condivisione:', error);
-      alert('Errore durante la condivisione della sessione.');
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        setLocalError('Impossibile condividere la sessione. Riprova.');
     }
   };
 
@@ -778,6 +715,9 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
     setSessionTitle(session.content?.title || session.title || '');
     setCurrentSessionId(session.id);
     setChatHistory([]);
+    setChatError(null);
+    chatRevision.current++;
+    startChatSession(session.content.fullText);
     setActiveTab('summary');
     navigateTo('studying');
   }, [navigateTo]);
@@ -809,8 +749,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
           // Mostra feedback di successo
           setLogoutFeedback(true);
           setTimeout(() => setLogoutFeedback(false), 3000);
-        }).catch((error) => {
-          console.error('Errore durante il logout:', error);
+        }).catch(() => {
+          setLocalError('Impossibile uscire dall’account. Riprova.');
         });
       },
       onCancel: () => setConfirmation(null),
@@ -828,6 +768,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         return <LibraryView onLoadSession={handleLoadSession} onClose={goBack} onLoginRequest={() => handleAuthRequest('login')} />;
       case 'credits':
         return <CreditsView onClose={goBack} />;
+      case 'admin':
+        return <AdminView onClose={goBack} />;
       default:
         return renderUploadView();
     }
@@ -836,15 +778,15 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
   const renderUploadView = () => (
     <>
       <div className="text-center">
-        <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-1">Che la magia dello studio abbia inizio!</h2>
+        <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-1">Carica le pagine e studia più veloce con Aitino.</h2>
         <p className="text-slate-600 max-w-2xl mx-auto mb-6">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
       </div>
-      <div className="mb-6"><PageGallery pages={processedPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
+      <div className="mb-6"><PageGallery pages={processedPages} maxPages={maxPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
       
       {processedPages.length > 0 && (
         <div className="text-center">
-          <button onClick={handleStartStudy} disabled={isLoading || isAIProcessing || isProcessing} className="px-10 py-4 text-lg bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed">
-            Studia Ora ({processedPages.length} {processedPages.length === 1 ? 'pagina' : 'pagine'})
+          <button onClick={handleStartStudy} disabled={loading || isLoading || isAIProcessing || isProcessing || !!retryAt || studyError?.status === 400 || studyError?.status === 413} className="px-10 py-4 text-lg bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed">
+            {studyError?.status === 401 && needsLogin ? 'Accedi per studiare' : studyError && studyError.status !== 401 ? 'Riprova' : `Studia Ora (${processedPages.length} ${processedPages.length === 1 ? 'pagina' : 'pagine'})`}
           </button>
         </div>
       )}
@@ -944,18 +886,8 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                             <div className="flex gap-2">
                                 {mainView === 'studying' && studyContent && (
                                     <button
-                                    onClick={!isAudioReady || isAudioGenerating ? (e) => {
-                                        e.preventDefault();
-                                        setShowAudioWaitMessage(true);
-                                        setTimeout(() => setShowAudioWaitMessage(false), 3000);
-                                    } : handleSaveSession}
-                                    className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full shadow-md transition-all transform ${
-                                        (isAudioReady && !isAudioGenerating)
-                                        ? 'bg-teal-500 hover:bg-teal-600 text-white hover:shadow-lg hover:scale-105'
-                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                                    }`}
-                                    aria-label={(isAudioReady && !isAudioGenerating) ? "Salva Sessione" : "Attendi l'audio per salvare"}
-                                    title={(isAudioReady && !isAudioGenerating) ? "Salva Sessione" : "Attendi l'audio per salvare"}
+                                    onClick={handleSaveSession}
+                                    className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full shadow-md transition-all bg-teal-500 hover:bg-teal-600 text-white hover:shadow-lg hover:scale-105"
                                     >
                                     <SaveIcon className="w-5 h-5"/>
                                     <span>Salva Sessione</span>
@@ -973,18 +905,9 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                             {mainView === 'studying' && studyContent && (
                                 <div className="w-full sm:w-auto flex justify-end">
                                     <button
-                                    onClick={!isAudioReady || isAudioGenerating ? (e) => {
-                                        e.preventDefault();
-                                        setShowAudioWaitMessage(true);
-                                        setTimeout(() => setShowAudioWaitMessage(false), 3000);
-                                    } : handleShareSession}
-                                    className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full shadow-md transition-all transform w-full sm:w-auto ${
-                                        (isAudioReady && !isAudioGenerating)
-                                        ? 'bg-white/80 backdrop-blur-sm text-slate-700 hover:bg-white hover:shadow-lg hover:scale-105 border-2 border-teal-400 hover:border-teal-500'
-                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed border-2 border-gray-300'
-                                    }`}
-                                    aria-label={(isAudioReady && !isAudioGenerating) ? "Condividi Sessione" : "Attendi l'audio per condividere"}
-                                    title={(isAudioReady && !isAudioGenerating) ? "Condividi Sessione" : "Attendi l'audio per condividere"}
+                                    onClick={handleShareSession}
+                                    className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full shadow-md transition-all w-full sm:w-auto bg-white/80 backdrop-blur-sm text-slate-700 hover:bg-white hover:shadow-lg hover:scale-105 border-2 border-teal-400 hover:border-teal-500"
+                                    aria-label="Condividi Sessione"
                                     >
                                     <span>👥</span>
                                     <span className="font-semibold">Aiuta un amico a studiare</span>
@@ -996,23 +919,33 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
                     
                         <div className={`bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 transition-all duration-500 flex flex-col overflow-y-auto overflow-x-hidden ${mainView !== 'upload' ? 'flex-1' : ''}`} style={{height: mainView === 'studying' && activeTab === 'qa' ? '85%' : 'auto'}}>
                         {localError && (
-                            <div className="text-center text-red-500 bg-red-50 p-4 rounded-lg m-4">
-                            <p className="font-semibold">Oh no! Si è verificato un errore</p>
+                          <div role="alert" className="text-center text-red-800 bg-red-50 p-4 rounded-lg mb-4">
                             <p>{localError}</p>
-                            {retryAction ? (
-                                <button
-                                    onClick={handleRetry}
-                                    disabled={countdown > 0}
-                                    className="mt-4 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition disabled:bg-red-300 disabled:cursor-not-allowed"
-                                >
-                                    {countdown > 0 ? `Riprova tra ${countdown}...` : "Riprova"}
-                                </button>
-                            ) : (
-                                <button onClick={resetStateAndGoToUpload} className="mt-4 px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition">Ricomincia</button>
-                            )}
-                            </div>
+                            <button onClick={() => setLocalError(null)} className="mt-2 underline">Chiudi avviso</button>
+                          </div>
                         )}
-                        {!error && renderMainContent()}
+                        {mainView === 'upload' && studyError && (studyError.status !== 401 || needsLogin) && (
+                          <p role="alert" className="text-center text-red-800 bg-red-50 p-4 rounded-lg mb-4">{studyError.message}</p>
+                        )}
+                        {mainView === 'studying' && activeTab === 'qa' && chatError && (
+                          <div className="text-center text-red-800 bg-red-50 p-4 rounded-lg mb-4">
+                            <p role="alert">{chatError.error.status === 401 && !needsLogin ? 'Ora puoi inviare di nuovo la domanda.' : chatError.error.message}</p>
+                            <p className="break-words">{chatError.question}</p>
+                            <button
+                              disabled={!!retryAt || loading}
+                              onClick={() => chatError.error.status === 401 && needsLogin ? handleAuthRequest('login') : handleSendMessage(chatError.question)}
+                              className="mt-2 underline disabled:opacity-50"
+                            >
+                              {chatError.error.status === 401 && needsLogin ? 'Accedi' : 'Riprova la domanda'}
+                            </button>
+                          </div>
+                        )}
+                        {retryAt > 0 && (mainView === 'upload' || (mainView === 'studying' && activeTab === 'qa')) && (
+                          <p role="status" className="text-center text-slate-700 mb-3">
+                            Puoi riprovare dalle {new Date(retryAt).toLocaleString('it-IT')}.
+                          </p>
+                        )}
+                        {renderMainContent()}
                             </div>
                             </div>
                             </div>
@@ -1095,16 +1028,6 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             <span className="font-medium">Sessione recuperata automaticamente! 🎉</span>
-          </div>
-        </div>
-      )}
-      {showAudioWaitMessage && (
-        <div className="fixed top-4 right-4 z-[110] bg-orange-500 text-white px-6 py-3 rounded-lg shadow-lg animate-fade-in-fast">
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-            <span className="font-medium">Attendi che l'audio sia pronto! 🎵</span>
           </div>
         </div>
       )}

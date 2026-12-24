@@ -3,10 +3,11 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 export class AppError extends Error {
-  constructor(status, message, retryAfter = 0) {
+  constructor(status, message, retryAfter = 0, code = undefined) {
     super(message);
     this.status = status;
     this.retryAfter = retryAfter;
+    this.code = code;
   }
 }
 
@@ -26,7 +27,29 @@ export class Store {
       CREATE TABLE IF NOT EXISTS cache (
         key TEXT PRIMARY KEY, value BLOB NOT NULL, expires INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY, value TEXT NOT NULL
+      );
     `);
+  }
+
+  readSettings() {
+    const row = this.db
+      .prepare("SELECT value FROM settings WHERE key = 'app'")
+      .get();
+    if (!row) return null;
+    try {
+      return JSON.parse(String(row.value));
+    } catch {
+      return null;
+    }
+  }
+
+  writeSettings(value) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO settings(key, value) VALUES('app', ?)")
+      .run(JSON.stringify(value));
+    return value;
   }
 
   usage(now = Date.now()) {
@@ -46,7 +69,9 @@ export class Store {
     };
   }
 
-  reserve(actor, now = Date.now()) {
+  // `perUserLimit` consente di applicare il limite del ruolo dell'utente;
+  // se assente si usa il valore globale (utenti ospiti o ruolo sconosciuto).
+  reserve(actor, now = Date.now(), perUserLimit = this.limits.perUser) {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const cutoff = now - 86400000;
@@ -77,7 +102,7 @@ export class Store {
           "SELECT count(*) AS n, min(at) AS first FROM attempts WHERE actor = ? AND at > ?",
         )
         .get(actor, cutoff);
-      if (Number(personal.n) >= this.limits.perUser) {
+      if (Number(personal.n) >= perUserLimit) {
         throw new AppError(
           429,
           "Hai raggiunto il tuo budget giornaliero. Ripassa i materiali gia creati.",

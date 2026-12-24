@@ -10,11 +10,14 @@ interface MiniGameProps {
   customCharacterSvg?: string;
 }
 
+type ObstacleType = 'mountain' | 'tree' | 'lightning';
+
 interface GameState {
   isJumping: boolean;
   isGameOver: boolean;
   score: number;
-  obstacles: Array<{ id: number; x: number; type: 'mountain' | 'tree' | 'lightning' }>;
+  playerY: number; // altezza del giocatore da terra, in px
+  obstacles: Array<{ id: number; x: number; type: ObstacleType }>;
   stars: Array<{ id: number; x: number; y: number }>;
   clouds: Array<{ id: number; x: number; y: number; size: number; speed: number }>;
   gameSpeed: number;
@@ -25,19 +28,229 @@ interface GameState {
   performanceMode: boolean;
 }
 
+// Mondo fisico mutabile: viene aggiornato ad ogni frame e pubblicato in React
+// solo per il rendering. Cosi' la fisica non dipende dallo stato React e non
+// soffre di closure stantie.
+interface World {
+  width: number;
+  height: number;
+  playerX: number;
+  playerY: number;
+  vy: number;
+  onGround: boolean;
+  gravity: number;
+  jumpVelocity: number;
+  speed: number; // unita' logiche (1 unita' = 60 px/s)
+  baseSpeed: number;
+  boostUntil: number;
+  damageUntil: number;
+  score: number;
+  obstacles: Array<{ id: number; x: number; type: ObstacleType }>;
+  stars: Array<{ id: number; x: number; y: number }>;
+  clouds: Array<{ id: number; x: number; y: number; size: number; speed: number }>;
+  nextObstacleAt: number;
+  nextStarAt: number;
+  nextCloudAt: number;
+  performanceMode: boolean;
+  running: boolean;
+  over: boolean;
+}
+
 // Aspect ratio costante per tutti i dispositivi (2:1)
 const ASPECT_RATIO = 2;
 const PLAYER_SIZE = 40;
 const OBSTACLE_WIDTH = 30;
-const JUMP_HEIGHT_RATIO = 0.25; // 25% dell'altezza del gioco
-const JUMP_DURATION = 1000;
-const MOBILE_JUMP_DURATION = 900;
+const OBSTACLE_HEIGHT = 40;
+const GROUND_OFFSET = 8; // margine tra il terreno e il bordo inferiore del container
+const PX_PER_UNIT = 60; // 1 unita' di velocita' = 60 px/s
+const SCORE_PER_SECOND = 60;
 
-// Dimensioni minime assolute per garantire giocabilità
+// Fisica del salto: da altezza e durata desiderate derivano gravita' e velocita'
+// iniziale, cosi' il salto e' un vero arco parabolico e non un "teletrasporto".
+const JUMP_HEIGHT_RATIO = 0.28; // 28% dell'altezza del gioco
+const JUMP_TIME = 0.82; // secondi per un salto completo (salita + discesa)
+const MOBILE_JUMP_TIME = 0.74;
+
+const BASE_SPEED = 6;
+const MAX_BASE_SPEED = 9;
+const BOOST_SPEED = 8;
+
+// Dimensioni minime assolute per garantire giocabilita'
 const MIN_GAME_WIDTH = 320;
 const MIN_GAME_HEIGHT = 160;
 const MAX_GAME_WIDTH = 900;
 const MAX_GAME_HEIGHT = 450;
+
+const OBSTACLE_TYPES: ObstacleType[] = ['mountain', 'tree', 'lightning'];
+
+function randomObstacleType(): ObstacleType {
+  return OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
+}
+
+function createEmptyWorld(): World {
+  return {
+    width: MIN_GAME_WIDTH,
+    height: MIN_GAME_HEIGHT,
+    playerX: 100,
+    playerY: 0,
+    vy: 0,
+    onGround: true,
+    gravity: 2000,
+    jumpVelocity: 700,
+    speed: BASE_SPEED,
+    baseSpeed: BASE_SPEED,
+    boostUntil: 0,
+    damageUntil: 0,
+    score: 0,
+    obstacles: [],
+    stars: [],
+    clouds: [],
+    nextObstacleAt: 0,
+    nextStarAt: 0,
+    nextCloudAt: 0,
+    performanceMode: false,
+    running: false,
+    over: false,
+  };
+}
+
+// Avanza la simulazione di un passo. Funzione pura: nessuna dipendenza da React.
+function stepWorld(world: World, dt: number) {
+  if (!world.running) return;
+  const wall = Date.now();
+
+  if (world.boostUntil && wall >= world.boostUntil) {
+    world.boostUntil = 0;
+    world.speed = world.baseSpeed;
+  }
+  if (world.damageUntil && wall >= world.damageUntil) world.damageUntil = 0;
+
+  // Salto con gravita': integrazione semi-implicita (stabile a frame-rate variabile).
+  if (!world.onGround) {
+    world.vy -= world.gravity * dt;
+    world.playerY += world.vy * dt;
+    if (world.playerY <= 0) {
+      world.playerY = 0;
+      world.vy = 0;
+      world.onGround = true;
+    }
+  }
+
+  const pps = world.speed * PX_PER_UNIT;
+
+  // Punteggio e difficolta' progressiva.
+  world.score += SCORE_PER_SECOND * dt;
+  world.baseSpeed = Math.min(
+    BASE_SPEED + Math.floor(world.score / 800) * 0.5,
+    MAX_BASE_SPEED,
+  );
+  if (!world.boostUntil) world.speed = world.baseSpeed;
+
+  // Ostacoli: piu' veloce il gioco, piu' ravvicinati per restare superabili.
+  world.obstacles = world.obstacles
+    .map((o) => ({ ...o, x: o.x - pps * dt }))
+    .filter((o) => o.x > -OBSTACLE_WIDTH);
+  if (wall >= world.nextObstacleAt) {
+    world.obstacles.push({
+      id: wall + Math.random(),
+      x: world.width,
+      type: randomObstacleType(),
+    });
+    const gap = (2200 + Math.random() * 800) * (BASE_SPEED / world.baseSpeed);
+    world.nextObstacleAt = wall + gap;
+  }
+
+  // Stelle: distribuite su un'altezza raggiungibile con un salto.
+  world.stars = world.stars
+    .map((s) => ({ ...s, x: s.x - pps * dt }))
+    .filter((s) => s.x > -50);
+  if (wall >= world.nextStarAt) {
+    const rate = world.performanceMode ? 0.18 : 0.48;
+    world.nextStarAt = wall + (1000 / rate) * (0.6 + Math.random());
+    const jumpHeight = world.height * JUMP_HEIGHT_RATIO;
+    world.stars.push({
+      id: wall + Math.random(),
+      x: world.width,
+      y: jumpHeight * (0.45 + Math.random() * 0.45),
+    });
+  }
+
+  // Nuvole decorative di sfondo.
+  world.clouds = world.clouds
+    .map((c) => ({ ...c, x: c.x - c.speed * PX_PER_UNIT * dt }))
+    .filter((c) => c.x > -150);
+  if (wall >= world.nextCloudAt) {
+    const rate = world.performanceMode ? 0.48 : 0.9;
+    const maxClouds = world.performanceMode ? 6 : 12;
+    world.nextCloudAt = wall + (1000 / rate) * (0.7 + Math.random());
+    if (world.clouds.length < maxClouds)
+      world.clouds.push({
+        id: wall + Math.random(),
+        x: world.width,
+        y: Math.random() * (world.height * 0.5) + 15,
+        size: Math.random() * 50 + 40,
+        speed: Math.random() * 0.8 + 0.3,
+      });
+  }
+
+  // Collisioni con gli ostacoli: AABB con piccolo margine per essere piu' equi.
+  const left = world.playerX + 4;
+  const right = world.playerX + PLAYER_SIZE - 4;
+  const hit = world.obstacles.find(
+    (o) =>
+      right > o.x &&
+      left < o.x + OBSTACLE_WIDTH &&
+      world.playerY < OBSTACLE_HEIGHT - 4,
+  );
+  if (hit) {
+    world.obstacles = world.obstacles.filter((o) => o.id !== hit.id);
+    if (hit.type === 'lightning') {
+      world.speed = Math.max(world.baseSpeed, BOOST_SPEED);
+      world.boostUntil = wall + 6000;
+    } else if (hit.type === 'tree') {
+      world.baseSpeed = Math.max(1, world.baseSpeed - 1);
+      if (!world.boostUntil) world.speed = world.baseSpeed;
+      world.score = Math.max(0, world.score - 100);
+      world.damageUntil = wall + 500;
+    } else {
+      world.over = true;
+      world.running = false;
+      return;
+    }
+  }
+
+  // Collisioni con le stelle.
+  const collected = world.stars.filter(
+    (s) =>
+      world.playerX + PLAYER_SIZE > s.x &&
+      world.playerX < s.x + 20 &&
+      world.playerY + PLAYER_SIZE > s.y &&
+      world.playerY < s.y + 20,
+  );
+  if (collected.length) {
+    world.score += collected.length * 100;
+    const ids = new Set(collected.map((c) => c.id));
+    world.stars = world.stars.filter((s) => !ids.has(s.id));
+  }
+}
+
+function snapshot(world: World): GameState {
+  return {
+    isJumping: !world.onGround,
+    isGameOver: world.over,
+    score: Math.round(world.score),
+    playerY: world.playerY,
+    obstacles: world.obstacles,
+    stars: world.stars,
+    clouds: world.clouds,
+    gameSpeed: world.speed,
+    baseSpeed: world.baseSpeed,
+    speedBoostEndTime: world.boostUntil,
+    damageEffectEndTime: world.damageUntil,
+    isGameStarted: true,
+    performanceMode: world.performanceMode,
+  };
+}
 
 export const MiniGame: React.FC<MiniGameProps> = ({
   message,
@@ -110,7 +323,6 @@ export const MiniGame: React.FC<MiniGameProps> = ({
     const ratioDiff = Math.abs(actualRatio - ASPECT_RATIO) / ASPECT_RATIO;
 
     if (ratioDiff > 0.01) {
-      console.warn(`[MiniGame] Aspect ratio non perfetto: ${actualRatio.toFixed(2)} (atteso ${ASPECT_RATIO})`);
       // Forza il rispetto dell'aspect ratio privilegiando la larghezza
       return {
         width,
@@ -118,14 +330,10 @@ export const MiniGame: React.FC<MiniGameProps> = ({
       };
     }
 
-    console.log(`[MiniGame] Dimensioni calcolate: ${width}x${height} (ratio: ${actualRatio.toFixed(2)})`);
     return { width, height };
   }, []);
 
-  const [gameDimensions, setGameDimensions] = useState(() => {
-    // Inizializza con dimensioni calcolate immediatamente
-    return calculateGameDimensions();
-  });
+  const [gameDimensions, setGameDimensions] = useState(() => calculateGameDimensions());
 
   // Detect mobile device e calcola dimensioni
   useEffect(() => {
@@ -139,95 +347,100 @@ export const MiniGame: React.FC<MiniGameProps> = ({
 
     return () => window.removeEventListener('resize', checkMobile);
   }, [calculateGameDimensions]);
+
   const [gameState, setGameState] = useState<GameState>({
     isJumping: false,
     isGameOver: false,
     score: 0,
+    playerY: 0,
     obstacles: [],
     stars: [],
     clouds: [],
-    gameSpeed: 6,
-    baseSpeed: 6,
+    gameSpeed: BASE_SPEED,
+    baseSpeed: BASE_SPEED,
     speedBoostEndTime: 0,
     damageEffectEndTime: 0,
     isGameStarted: false,
     performanceMode: false
   });
 
-  // Rilevamento automatico modalità performance
+  // Mondo fisico mutabile + flag per la modalita' performance.
+  const worldRef = useRef<World>(createEmptyWorld());
+  const performanceModeRef = useRef(false);
+
+  // Rilevamento automatico modalita' performance
   useEffect(() => {
-    const detectPerformanceMode = () => {
-      const isLowEnd = navigator.hardwareConcurrency < 5 || 
-                      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-                      window.innerWidth <= 768;
-      setGameState(prev => ({ ...prev, performanceMode: isLowEnd }));
-    };
-    
-    detectPerformanceMode();
+    const isLowEnd =
+      navigator.hardwareConcurrency < 5 ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      window.innerWidth <= 768;
+    performanceModeRef.current = isLowEnd;
+    setGameState(prev => ({ ...prev, performanceMode: isLowEnd }));
   }, []);
-  
+
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [showStudioButton, setShowStudioButton] = useState(false);
   const [hasShownCompletionModal, setHasShownCompletionModal] = useState(false);
-  const gameLoopRef = useRef<number | undefined>(undefined);
-  const lastObstacleRef = useRef<number>(0);
-  const lastFrameTimeRef = useRef<number>(0);
-  const frameCountRef = useRef<number>(0);
-  const playerRef = useRef<HTMLDivElement>(null);
   const gameContainerRef = useRef<HTMLDivElement>(null);
 
   // Funzione per iniziare il gioco
   const startGame = useCallback(() => {
-    const now = Date.now();
-    const { width: gameWidth, height: gameHeight } = gameDimensions;
+    const { width, height } = gameDimensions;
+    const jumpHeight = height * JUMP_HEIGHT_RATIO;
+    const jumpTime = isMobile ? MOBILE_JUMP_TIME : JUMP_TIME;
+    const wall = Date.now();
 
-    // Genera ostacoli iniziali
-    const initialObstacles: GameState['obstacles'] = [];
-    const obstacleTypes: Array<'mountain' | 'tree' | 'lightning'> = ['mountain', 'tree', 'lightning'];
-    for (let i = 0; i < 3; i++) {
-      initialObstacles.push({
-        id: now + i,
-        x: gameWidth + (i * 300) + 200, // Distribuiti a distanze regolari
-        type: obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)]
-      });
-    }
+    const world = createEmptyWorld();
+    world.width = width;
+    world.height = height;
+    world.playerX = isMobile ? 60 : 100;
+    world.gravity = (2 * jumpHeight) / (jumpTime * jumpTime);
+    world.jumpVelocity = (2 * jumpHeight) / jumpTime;
+    world.performanceMode = performanceModeRef.current;
+    world.running = true;
+    world.nextObstacleAt = wall + 1400;
+    world.nextStarAt = wall + 1600;
+    world.nextCloudAt = wall;
 
-    // Genera nuvole iniziali
-    const initialClouds: GameState['clouds'] = [];
+    // Nuvole iniziali
     for (let i = 0; i < 4; i++) {
-      initialClouds.push({
-        id: now + i + 100,
-        x: gameWidth + (i * 200) + Math.random() * 100,
-        y: Math.random() * (gameHeight * 0.5) + 15,
+      world.clouds.push({
+        id: wall + i + Math.random(),
+        x: width + i * 200 + Math.random() * 100,
+        y: Math.random() * (height * 0.5) + 15,
         size: Math.random() * 50 + 40,
         speed: Math.random() * 0.8 + 0.3
       });
     }
 
+    worldRef.current = world;
     setGameState(prev => ({
       ...prev,
       isGameStarted: true,
-      obstacles: initialObstacles,
-      clouds: initialClouds
+      isGameOver: false,
+      isJumping: false,
+      score: 0,
+      playerY: 0,
+      obstacles: [],
+      stars: [],
+      clouds: world.clouds,
+      gameSpeed: BASE_SPEED,
+      baseSpeed: BASE_SPEED,
+      speedBoostEndTime: 0,
+      damageEffectEndTime: 0
     }));
+  }, [gameDimensions, isMobile]);
 
-    lastObstacleRef.current = now;
-  }, [gameDimensions]);
-
-
-
-  // Gestione del salto
+  // Gestione del salto (impulso: la fisica del volo la gestisce il loop)
   const jump = useCallback(() => {
-    if (!gameState.isJumping && !gameState.isGameOver && gameState.isGameStarted) {
-      setGameState(prev => ({ ...prev, isJumping: true }));
-      const jumpDuration = isMobile ? MOBILE_JUMP_DURATION : JUMP_DURATION;
-      setTimeout(() => {
-        setGameState(prev => ({ ...prev, isJumping: false }));
-      }, jumpDuration);
-    }
-  }, [gameState.isJumping, gameState.isGameOver, gameState.isGameStarted, isMobile]);
+    const world = worldRef.current;
+    if (!world.running || world.over || !world.onGround) return;
+    world.vy = world.jumpVelocity;
+    world.onGround = false;
+    setGameState(prev => (prev.isJumping ? prev : { ...prev, isJumping: true }));
+  }, []);
 
-  // Controlli da tastiera e touch
+  // Controlli da tastiera: ascoltatore limitato alla finestra e rimosso pulito.
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'ArrowUp') {
@@ -235,260 +448,63 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         jump();
       }
     };
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [jump]);
 
-    const handleClick = () => jump();
-    const handleTouch = (e: TouchEvent) => {
-      // Solo previeni il default se il touch è sull'area di gioco, non sui pulsanti
-      const target = e.target as HTMLElement;
-      if (target && !target.closest('button') && !target.closest('.modal')) {
-        e.preventDefault();
-        jump();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyPress);
-    document.addEventListener('click', handleClick);
-    document.addEventListener('touchstart', handleTouch, { passive: false });
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyPress);
-      document.removeEventListener('click', handleClick);
-      document.removeEventListener('touchstart', handleTouch);
-    };
+  // Tocchi/click limitati all'area di gioco (niente ascoltatori globali sul documento).
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button')) return;
+    jump();
   }, [jump]);
 
   // Reset del gioco
   const resetGame = useCallback(() => {
+    worldRef.current = createEmptyWorld();
     setGameState(prev => ({
+      ...prev,
       isJumping: false,
       isGameOver: false,
       score: 0,
+      playerY: 0,
       obstacles: [],
       stars: [],
       clouds: [],
-      gameSpeed: 6,
-      baseSpeed: 6,
+      gameSpeed: BASE_SPEED,
+      baseSpeed: BASE_SPEED,
       speedBoostEndTime: 0,
       damageEffectEndTime: 0,
-      isGameStarted: false,
-      performanceMode: prev.performanceMode
+      isGameStarted: false
     }));
-    lastObstacleRef.current = 0;
   }, []);
 
-  // Controllo collisioni ottimizzato
-  const checkCollisions = useCallback(() => {
-    const { height: gameHeight } = gameDimensions;
-    const playerX = isMobile ? 60 : 100;
-    const jumpHeight = gameHeight * JUMP_HEIGHT_RATIO;
-    const playerY = gameState.isJumping ? gameHeight - PLAYER_SIZE - jumpHeight : gameHeight - PLAYER_SIZE;
-
-    // Ottimizzazione: controlla solo ostacoli vicini al giocatore
-    const nearObstacles = gameState.obstacles.filter(obstacle =>
-      obstacle.x > playerX - 100 && obstacle.x < playerX + 100
-    );
-
-    return nearObstacles.find(obstacle => {
-      const obstacleLeft = obstacle.x;
-      const obstacleRight = obstacle.x + OBSTACLE_WIDTH;
-      const obstacleTop = gameHeight - 40;
-
-      // Collisione più precisa: il giocatore deve essere effettivamente a terra
-      const isPlayerOnGround = !gameState.isJumping || playerY + PLAYER_SIZE > obstacleTop;
-
-      return (
-        playerX + 5 < obstacleRight &&
-        playerX + PLAYER_SIZE - 5 > obstacleLeft &&
-        isPlayerOnGround
-      );
-    });
-  }, [gameState.obstacles, gameState.isJumping, isMobile, gameDimensions]);
-
-  // Loop principale del gioco
+  // Loop principale: un solo requestAnimationFrame stabile con delta-time reale.
   useEffect(() => {
-    if (gameState.isGameOver || showCompletionModal || !gameState.isGameStarted) return;
+    if (!gameState.isGameStarted || showCompletionModal) return;
 
-    const gameLoop = () => {
-      const now = Date.now();
-      
-      // Throttling per dispositivi più lenti
-      if (gameState.performanceMode) {
-        const deltaTime = now - lastFrameTimeRef.current;
-        if (deltaTime < 50) { // Limita a ~20 FPS in modalità performance per maggiore stabilità
-          gameLoopRef.current = requestAnimationFrame(gameLoop);
-          return;
-        }
-        lastFrameTimeRef.current = now;
-      }
-      
-      frameCountRef.current++;
-      
-      setGameState(prev => {
-        let newState = { ...prev };
+    let raf = 0;
+    let last = performance.now();
+    let frame = 0;
 
-        // Gestisci effetti temporanei
-        if (now > prev.speedBoostEndTime && prev.gameSpeed === 8) {
-          newState.gameSpeed = prev.baseSpeed;
-        }
-        if (now > prev.damageEffectEndTime) {
-          newState.damageEffectEndTime = 0;
-        }
+    const tick = (time: number) => {
+      const world = worldRef.current;
+      // Clamp del delta per evitare "salti" enormi dopo una pausa o un tab in background.
+      const dt = Math.min((time - last) / 1000, 0.05);
+      last = time;
 
-        const newObstacles = prev.obstacles
-          .map(obstacle => ({ ...obstacle, x: obstacle.x - newState.gameSpeed }))
-          .filter(obstacle => obstacle.x > -OBSTACLE_WIDTH);
+      stepWorld(world, dt);
+      frame++;
 
-        // Aggiungi nuovi ostacoli (frequenza aumentata)
-        if (now - lastObstacleRef.current > 2200 + Math.random() * 800) {
-          const obstacleTypes: Array<'mountain' | 'tree' | 'lightning'> = ['mountain', 'tree', 'lightning'];
-          const { width: gameWidth } = gameDimensions;
-          newObstacles.push({
-            id: now,
-            x: gameWidth,
-            type: obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)]
-          });
-          lastObstacleRef.current = now;
-        }
+      const shouldPublish = !world.performanceMode || frame % 3 === 0 || !world.running;
+      if (shouldPublish) setGameState(snapshot(world));
 
-        // Genera stelle nel cielo (ridotta frequenza in modalità performance)
-         const newStars = prev.stars
-           .map(star => ({ ...star, x: star.x - newState.gameSpeed }))
-           .filter(star => star.x > -50);
- 
-         const starProbability = prev.performanceMode ? 0.003 : 0.008;
-         if (Math.random() < starProbability) {
-           const { width: gameWidth, height: gameHeight } = gameDimensions;
-           const jumpHeight = gameHeight * JUMP_HEIGHT_RATIO;
-           // Stelle posizionate in una zona raggiungibile con un salto
-           // Da metà altezza del salto fino a poco sopra l'altezza massima del salto
-           const minY = gameHeight - jumpHeight - 60; // Un po' sotto l'altezza massima del salto
-           const maxY = gameHeight - jumpHeight + 40; // Un po' sopra l'altezza massima del salto
-           newStars.push({
-             id: now + Math.random(),
-             x: gameWidth,
-             y: Math.random() * (maxY - minY) + minY
-           });
-         }
- 
-         newState.stars = newStars;
-
-         // Genera e muovi nuvole (migliorate per visibilità)
-         const newClouds = prev.clouds
-           .map(cloud => ({ ...cloud, x: cloud.x - cloud.speed }))
-           .filter(cloud => cloud.x > -150);
-
-         const cloudProbability = prev.performanceMode ? 0.008 : 0.015;
-         const maxClouds = prev.performanceMode ? 6 : 12;
-         if (Math.random() < cloudProbability && newClouds.length < maxClouds) {
-           const { width: gameWidth, height: gameHeight } = gameDimensions;
-           newClouds.push({
-             id: now + Math.random(),
-             x: gameWidth,
-             y: Math.random() * (gameHeight * 0.5) + 15,
-             size: Math.random() * 50 + 40,
-             speed: Math.random() * 0.8 + 0.3
-           });
-         }
-
-         newState.clouds = newClouds;
-
-        // Incrementa punteggio e velocità base
-        const newScore = prev.score + 1;
-        const newBaseSpeed = Math.min(6 + Math.floor(newScore / 800) * 0.5, 9);
-        if (newState.gameSpeed !== 8) { // Solo se non c'è boost attivo
-          newState.gameSpeed = newBaseSpeed;
-        }
-        newState.baseSpeed = newBaseSpeed;
-
-        return {
-          ...newState,
-          obstacles: newObstacles,
-          score: newScore
-        };
-      });
-
-      // Controlla collisioni
-      const collidedObstacle = checkCollisions();
-      if (collidedObstacle) {
-        setGameState(prev => {
-          const now = Date.now();
-          let newState = { ...prev };
-          
-          // Rimuovi l'ostacolo colpito
-          newState.obstacles = prev.obstacles.filter(obs => obs.id !== collidedObstacle.id);
-          
-          switch (collidedObstacle.type) {
-            case 'lightning':
-              // Boost velocità a x8 per 6 secondi
-              newState.gameSpeed = 8;
-              newState.speedBoostEndTime = now + 6000;
-              break;
-            case 'tree':
-              // Diminuisce velocità di 1x e perde 100 punti
-              newState.baseSpeed = Math.max(1, prev.baseSpeed - 1);
-              newState.gameSpeed = Math.max(1, prev.gameSpeed - 1);
-              newState.score = Math.max(0, prev.score - 100);
-              newState.damageEffectEndTime = now + 500; // Effetto rosso per 0.5 secondi
-              break;
-            case 'mountain':
-              // Game over
-              newState.isGameOver = true;
-              break;
-          }
-          
-          return newState;
-        });
-        
-        if (collidedObstacle.type === 'mountain') {
-          return;
-        }
-      }
-
-      // Controllo collisioni con stelle ottimizzato
-      if (frameCountRef.current % (gameState.performanceMode ? 3 : 1) === 0) {
-        setGameState(prev => {
-          const playerX = isMobile ? 60 : 100;
-          const { height: gameHeight } = gameDimensions;
-          const jumpHeight = gameHeight * JUMP_HEIGHT_RATIO;
-          const playerY = prev.isJumping ? gameHeight - PLAYER_SIZE - jumpHeight : gameHeight - PLAYER_SIZE;
-          
-          // Ottimizzazione: controlla solo stelle vicine
-          const nearStars = prev.stars.filter(star => 
-            star.x > playerX - 50 && star.x < playerX + 100
-          );
-          
-          const starCollisions = nearStars.filter(star => {
-            return playerX < star.x + 20 &&
-                   playerX + PLAYER_SIZE > star.x &&
-                   playerY < star.y + 20 &&
-                   playerY + PLAYER_SIZE > star.y;
-          });
-
-          if (starCollisions.length > 0) {
-            return {
-              ...prev,
-              score: prev.score + starCollisions.length * 100,
-              stars: prev.stars.filter(star => 
-                !starCollisions.some(collectedStar => collectedStar.id === star.id)
-              )
-            };
-          }
-          
-          return prev;
-        });
-      }
-
-      gameLoopRef.current = requestAnimationFrame(gameLoop);
+      if (world.running) raf = requestAnimationFrame(tick);
     };
 
-    gameLoopRef.current = requestAnimationFrame(gameLoop);
-
-    return () => {
-      if (gameLoopRef.current) {
-        cancelAnimationFrame(gameLoopRef.current);
-      }
-    };
-  }, [gameState.isGameOver, showCompletionModal, gameState.isGameStarted, checkCollisions, gameDimensions]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [gameState.isGameStarted, showCompletionModal]);
 
   // Mostra modale quando il processing è completo (solo la prima volta)
   useEffect(() => {
@@ -538,7 +554,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           maxHeight: `${MAX_GAME_HEIGHT}px`,
           aspectRatio: `${ASPECT_RATIO} / 1`
         }}
-        onClick={gameState.isGameStarted ? jump : undefined}
+        onPointerDown={gameState.isGameStarted ? handlePointerDown : undefined}
       >
         {/* Punteggio e velocità all'interno del gioco in alto */}
         {gameState.isGameStarted && (
@@ -549,8 +565,8 @@ export const MiniGame: React.FC<MiniGameProps> = ({
               {isMobile ? 'Punti:' : 'Punteggio:'} {gameState.score}
             </div>
             <div className={`bg-white bg-opacity-90 rounded px-2 py-1 font-semibold ${
-              gameState.speedBoostEndTime > Date.now() ? 'text-yellow-500 animate-pulse' : 
-              gameState.damageEffectEndTime > 0 ? 'text-red-500' : 
+              gameState.speedBoostEndTime > Date.now() ? 'text-yellow-500 animate-pulse' :
+              gameState.damageEffectEndTime > 0 ? 'text-red-500' :
               'text-purple-600'
             }`}>
               {isMobile ? 'Vel:' : 'Velocità:'} {gameState.gameSpeed.toFixed(1)}x
@@ -565,32 +581,32 @@ export const MiniGame: React.FC<MiniGameProps> = ({
           <div className="absolute inset-0 bg-gradient-to-b from-sky-100 to-green-100">
             {/* Terreno */}
             <div className="absolute bottom-0 w-full h-8 bg-green-400 border-t-2 border-green-500"></div>
-            
+
             {/* Personaggio in posizione iniziale */}
             <div
               className="absolute"
               style={{
                 left: isMobile ? '60px' : '100px',
-                bottom: '8px'
+                bottom: `${GROUND_OFFSET}px`
               }}
             >
-              <GameCharacter 
+              <GameCharacter
                 isJumping={false}
                 customSvg={customCharacterSvg}
                 size={PLAYER_SIZE}
               />
             </div>
-            
+
             {/* Alcune nuvole statiche */}
             <div className="absolute top-4 left-10 w-12 h-6 bg-white rounded-full opacity-70"></div>
             <div className="absolute top-8 right-20 w-16 h-8 bg-white rounded-full opacity-50"></div>
             <div className="absolute top-6 left-1/2 w-10 h-5 bg-white rounded-full opacity-60"></div>
-            
+
             {/* Alcune stelle nel cielo */}
             <div className="absolute top-12 left-32 text-yellow-400 text-lg">⭐</div>
             <div className="absolute top-20 right-40 text-yellow-400 text-lg">⭐</div>
             <div className="absolute top-16 left-2/3 text-yellow-400 text-lg">⭐</div>
-            
+
             {/* Pulsante centrale */}
             <div className="absolute inset-0 flex items-center justify-center">
               <button
@@ -636,14 +652,10 @@ export const MiniGame: React.FC<MiniGameProps> = ({
         {/* Personaggio */}
         {gameState.isGameStarted && (
           <div
-            ref={playerRef}
-            className="absolute"
+            className="absolute will-change-[bottom]"
             style={{
               left: isMobile ? '60px' : '100px',
-              bottom: gameState.isJumping ? `${8 + (gameDimensions.height * JUMP_HEIGHT_RATIO)}px` : '8px',
-              transition: isMobile ?
-                (gameState.isJumping ? 'bottom 0.2s ease-out' : 'bottom 0.2s ease-in') :
-                (gameState.isJumping ? 'bottom 0.25s ease-out' : 'bottom 0.25s ease-in')
+              bottom: `${GROUND_OFFSET + gameState.playerY}px`
             }}
           >
             <GameCharacter
@@ -661,9 +673,9 @@ export const MiniGame: React.FC<MiniGameProps> = ({
             className="absolute flex items-center justify-center"
             style={{
               left: `${obstacle.x}px`,
-              bottom: '8px',
+              bottom: `${GROUND_OFFSET}px`,
               width: `${OBSTACLE_WIDTH}px`,
-              height: '40px'
+              height: `${OBSTACLE_HEIGHT}px`
             }}
           >
             {getObstacleIcon(obstacle.type)}
@@ -697,7 +709,7 @@ export const MiniGame: React.FC<MiniGameProps> = ({
               className="absolute flex items-center justify-center"
               style={{
                 left: `${star.x}px`,
-                top: `${star.y}px`,
+                bottom: `${GROUND_OFFSET + star.y}px`,
                 width: '20px',
                 height: '20px'
               }}

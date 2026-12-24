@@ -93,13 +93,13 @@ export const saveSession = async (
   user: User,
   session: Omit<StudySession, 'id' | 'user_id' | 'created_at' | 'pages'> & {
     id?: string;
-    pages: { publicUrl?: string }[];
+    pages?: { publicUrl?: string }[];
   }
 ): Promise<StudySession> => {
   if (!supabase) throw supabaseNotConfiguredError();
 
   // Persistiamo solo l'URL pubblico delle pagine (mantenuto per compatibilità)
-  const pagesToSave = session.pages.map((p) => ({ publicUrl: p.publicUrl! }));
+  const pagesToSave = session.pages?.map((p) => ({ publicUrl: p.publicUrl || '' }));
 
   // Genera e carica l'audio del riassunto se non è già presente
   let updatedContent = { ...session.content };
@@ -137,8 +137,8 @@ export const saveSession = async (
       .update({
         title: session.title,
         content: updatedContent,
-        pages: pagesToSave,
-        is_public: session.is_public || false,
+        ...(pagesToSave ? { pages: pagesToSave } : {}),
+        ...(session.is_public === undefined ? {} : { is_public: session.is_public }),
       })
       .eq('id', session.id)
       .eq('user_id', user.id)
@@ -171,7 +171,7 @@ export const saveSession = async (
       .insert({
         title: session.title,
         content: updatedContent,
-        pages: pagesToSave,
+        pages: pagesToSave ?? [],
         user_id: user.id,
         is_public: session.is_public || false,
       })
