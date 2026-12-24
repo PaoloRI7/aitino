@@ -14,7 +14,6 @@ interface StudyAidsProps {
   onSendMessage: (message: string) => void;
   isAnswering: boolean;
   onUpdateSummary: (html: string) => void;
-  currentSessionId?: string | null;
   sessionTitle?: string;
 }
 
@@ -25,7 +24,6 @@ export const StudyAids: React.FC<StudyAidsProps> = ({
   onSendMessage, 
   isAnswering, 
   onUpdateSummary,
-  currentSessionId,
   sessionTitle
 }) => {
 
@@ -37,7 +35,6 @@ export const StudyAids: React.FC<StudyAidsProps> = ({
                   summaryHtml={content.summaryHtml} 
                   keyPoints={content.keyPoints} 
                   onUpdateSummary={onUpdateSummary}
-                  currentSessionId={currentSessionId}
                   audioUrl={content.audioUrl}
                />;
       case 'flashcards':

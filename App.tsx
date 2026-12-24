@@ -1,17 +1,12 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 
-// Utility function to convert **text** to <strong>text</strong>
-const convertMarkdownBold = (text: string | undefined | null): string => {
-  if (!text) return '';
-  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-};
 import { Header } from './components/Header';
 import { PageGallery } from './components/PageGallery';
 import { StudyAids } from './components/StudyAids';
 import { Loader } from './components/Loader';
 import { MiniGame } from './components/MiniGame';
 import { processImageWithCorners } from './services/imageProcessor';
-import { AiRequestError, generateStudyAids, startChatSession, sendChatMessage, endChatSession, MAX_STUDY_PAGES, fetchAccountLimits } from './services/geminiService';
+import { AiRequestError, generateStudyAids, startChatSession, sendChatMessage, endChatSession, DEFAULT_STUDY_PAGES, fetchStudyPageLimit } from './services/aiService';
 import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
 import { PlusCircleIcon, SaveIcon } from './components/IconComponents';
 import { CornerSelector } from './components/CornerSelector';
@@ -34,7 +29,6 @@ import {
   saveCurrentSession, 
   loadCurrentSession, 
   clearCurrentSession, 
-  hasCurrentSession, 
   setupPageRefreshWarning 
 } from './services/sessionPersistence';
 import { analytics } from './services/analytics';
@@ -57,7 +51,7 @@ function describeAiError(error: unknown) {
 
 export default function App() {
   const { user, session, signOut, loading } = useAuth();
-  const { stars, loading: starsLoading, refreshStars } = useUserStars();
+  const { stars, refreshStars } = useUserStars();
   const [mainView, setMainView] = useState<MainView>('upload'); // 'splash' disabilitata temporaneamente
   const [previousMainView, setPreviousMainView] = useState<MainView>('upload');
   const [activeTab, setActiveTab] = useState<ActiveTab>('summary');
@@ -76,7 +70,9 @@ export default function App() {
   const chatRevision = useRef(0);
   
   const [processedPages, setProcessedPages] = useState<ProcessedPage[]>([]);
-  const [maxPages, setMaxPages] = useState<number>(MAX_STUDY_PAGES);
+  const accessToken = session?.access_token;
+  const [pageLimit, setPageLimit] = useState<{ token?: string; maxPages: number }>();
+  const maxPages = pageLimit && pageLimit.token === accessToken ? pageLimit.maxPages : DEFAULT_STUDY_PAGES;
   const [studyContent, setStudyContent] = useState<StudyContent | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [sessionTitle, setSessionTitle] = useState<string>('');
@@ -127,14 +123,13 @@ export default function App() {
 
   // Limite di pagine in base al ruolo dell'iscritto (dal server).
   useEffect(() => {
-    let active = true;
-    fetchAccountLimits().then((limits) => {
-      if (active && limits) setMaxPages(limits.maxPages);
+    if (loading) return;
+    const controller = new AbortController();
+    fetchStudyPageLimit(accessToken, controller.signal).then((limit) => {
+      if (!controller.signal.aborted && limit !== null) setPageLimit({ token: accessToken, maxPages: limit });
     });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
+    return () => controller.abort();
+  }, [accessToken, loading, mainView]);
 
   // Recupero automatico della sessione al caricamento
   useEffect(() => {
@@ -150,7 +145,7 @@ export default function App() {
       
       if (savedSession.studyContent) {
         setMainView('studying');
-        startChatSession(savedSession.studyContent.fullText);
+        startChatSession(savedSession.studyContent.fullText, savedSession.chatHistory);
       }
       
       setShowRecoveryMessage(true);
@@ -370,37 +365,15 @@ export default function App() {
       const imagesBase64 = processedPages.map(p => p.base64);
       const { title, fullText, summary, flashcards, quiz, keyPoints } = await generateStudyAids(imagesBase64);
 
-      // Convert markdown bold to HTML for summary
-      const summaryHtml = convertMarkdownBold(summary);
-      setStudyContent({ title, fullText, summary, summaryHtml, flashcards, quiz, keyPoints });
+      setStudyContent({ title, fullText, summary, flashcards, quiz, keyPoints });
       setSessionTitle(title || 'Sessione di Studio');
       setCurrentSessionId(null);
       setActiveTab('summary');
       setChatError(null);
       chatRevision.current++;
 
-      // Create initial chat history with context for the AI
-      const systemPromptText = `Sei AiTino, un tutor IA esperto. 
-
-CONTENUTO DEL MATERIALE:
-"${fullText}"
-
-STILE DI RISPOSTA:
-- Risposte ULTRA-CONCISE (massimo 80-100 parole)
-- Vai SUBITO al punto, zero introduzioni
-- Una sola idea principale per risposta
-- Usa esempi pratici e semplici
-- Concludi sempre con una domanda breve (max 10 parole)
-
-IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenziale.`;
-      
-      startChatSession(systemPromptText);
-
-      const displaySystemMessage: ChatMessage = { 
-        role: 'system', 
-        text: `Ciao! Sono AiTino, il tuo tutor personale. Ho analizzato il materiale che hai caricato e sono pronto ad aiutarti con qualsiasi domanda o chiarimento. Chiedi pure tutto quello che vuoi sapere! 📚✨`
-      };
-      setChatHistory([displaySystemMessage]);
+      startChatSession(fullText);
+      setChatHistory([]);
       
       navigateTo('studying');
       setIsProcessingComplete(true);
@@ -803,7 +776,6 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
         onSendMessage={handleSendMessage} 
         isAnswering={isAnswering} 
         onUpdateSummary={handleUpdateSummaryHtml}
-        currentSessionId={currentSessionId}
         sessionTitle={sessionTitle}
       />
     : <div className="text-center p-8 text-slate-600">Nessun contenuto di studio da visualizzare. <button onClick={resetStateAndGoToUpload} className="text-teal-600 font-bold">Inizia una nuova sessione</button>.</div>
@@ -840,7 +812,6 @@ IMPORTANTE: Risposte brevissime e focalizzate. Ogni parola deve essere essenzial
       </div>
   );
 
-  const isChatViewActive = mainView === 'studying' && activeTab === 'qa';
 
   return (
     <div className="flex flex-col font-sans" style={{ height: 'var(--app-height, 100vh)' }}>

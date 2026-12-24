@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { PlayIcon, PauseIcon } from './IconComponents';
 import { voiceService } from '../services/voiceService';
 
@@ -15,6 +15,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
   const [isPaused, setIsPaused] = useState(false); // Nuovo stato per tracciare se l'audio è in pausa
   const [currentTime, setCurrentTime] = useState(0); // Posizione corrente dell'audio
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const mounted = useRef(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const browserTextRef = useRef<string>(''); // Testo per la sintesi browser
   const browserWordsRef = useRef<string[]>([]); // Parole per la sintesi browser
@@ -37,25 +38,18 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
         setIsGeneratingAudio(false);
       };
       
-      voiceService.onAudioReady(text, handleAudioReady);
+      return voiceService.onAudioReady(text, handleAudioReady);
     }
   }, [text, audioUrl]);
 
-  const cleanUp = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-    if (usingBrowserSynthesis) {
-      voiceService.stopBrowserSynthesis();
-      utteranceRef.current = null;
-    }
-    setIsPlaying(false);
-    setIsPaused(false);
-    setCurrentTime(0);
-    setUsingBrowserSynthesis(false);
-    browserCurrentWordRef.current = 0;
-  }, [usingBrowserSynthesis]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      audioRef.current?.pause();
+      if (typeof window.speechSynthesis !== 'undefined') voiceService.stopBrowserSynthesis();
+    };
+  }, []);
 
 
   const handlePlayPause = async () => {
@@ -166,6 +160,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
   };
 
   const playWithBrowserSynthesis = async (cleanText: string) => {
+    if (!mounted.current) return;
     try {
       setUsingBrowserSynthesis(true);
       setIsPlaying(true);
@@ -235,6 +230,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
   };
 
   const playWithExternalAPI = async (audioUrl: string, isFromSavedSession: boolean = false) => {
+    if (!mounted.current) return;
     const audio = new Audio(audioUrl);
     audioRef.current = audio;
     

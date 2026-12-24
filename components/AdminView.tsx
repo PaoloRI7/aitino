@@ -152,9 +152,11 @@ export const AdminView: React.FC<AdminViewProps> = ({ onClose }) => {
     [fail],
   );
 
-  useEffect(() => {
-    if (tab === 'users' && token && users === null && !usersBusy) void loadUsers(token);
-  }, [tab, token, users, usersBusy, loadUsers]);
+  const selectTab = (value: typeof tab) => {
+    setTab(value);
+    if (value === 'users' && payload?.usersConfigured && token && users === null && !usersBusy)
+      void loadUsers(token);
+  };
 
   const dirty = useMemo(
     () => !!(draft && payload && JSON.stringify(draft) !== JSON.stringify(payload.settings)),
@@ -179,6 +181,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onClose }) => {
     setPayload(null);
     setDraft(null);
     setUsers(null);
+    setTab('settings');
     setError(null);
     setErrorStatus(0);
     setNotice(null);
@@ -339,7 +342,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onClose }) => {
                 key={value}
                 role="tab"
                 aria-selected={tab === value}
-                onClick={() => setTab(value)}
+                onClick={() => selectTab(value)}
                 className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors ${
                   tab === value ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                 }`}

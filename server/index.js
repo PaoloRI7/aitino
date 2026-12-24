@@ -128,8 +128,9 @@ function normalizeRole(value) {
     ? role
     : "free";
 }
-function roleLimits(role) {
-  return settings.roles?.[role] || settings.roles?.free || { maxPages: 4, perUser: 12 };
+function roleLimits(user) {
+  const limits = settings.roles[user.role];
+  return user.guest ? { ...limits, perUser: settings.limits.perUser } : limits;
 }
 async function actor(req) {
   const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
@@ -165,6 +166,7 @@ async function actor(req) {
       .update(req.socket.remoteAddress || "guest")
       .digest("hex"),
     role: "free",
+    guest: true,
   };
 }
 function throttle(req) {
@@ -334,7 +336,7 @@ export const server = createServer(async (req, res) => {
         if (req.headers.origin && !origins.has(req.headers.origin))
           throw new AppError(403, "Origine non consentita.");
         const me = await actor(req);
-        const limits = roleLimits(me.role);
+        const limits = roleLimits(me);
         return send(res, 200, {
           role: me.role,
           maxPages: limits.maxPages,
@@ -347,7 +349,7 @@ export const server = createServer(async (req, res) => {
       if (req.headers.origin && !origins.has(req.headers.origin))
         throw new AppError(403, "Origine non consentita.");
       const user = await actor(req);
-      const limits = roleLimits(user.role);
+      const limits = roleLimits(user);
       const input = await body(req);
       if (path === "/api/study") {
         const parsed = studyRequest.parse(input);

@@ -1,13 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import { UserIcon, SendIcon } from './IconComponents';
-// import { AudioPlayer } from './AudioPlayer'; // Rimosso per ottimizzazione
 import { logoAitino } from '../assets/images';
-
-// Utility function to convert **text** to <strong>text</strong>
-const convertMarkdownBold = (text: string): string => {
-  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-};
+import { boldParts } from '../utils/studyFormatting';
 
 interface ChatViewProps {
   messages: ChatMessage[];
@@ -53,12 +48,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
               )}
               <div className={`max-w-md ${msg.role === 'user' ? 'bg-green-500 text-white rounded-br-lg' : 'bg-slate-100 text-slate-700 rounded-bl-lg'} rounded-2xl`}>
                 <div className="p-3">
-                  <p 
-                    className="text-sm leading-relaxed whitespace-pre-wrap"
-                    dangerouslySetInnerHTML={{ __html: convertMarkdownBold(msg.text) }}
-                  />
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                    {boldParts(msg.text).map((part, i) => i % 2 === 0 ? part : <strong key={i}>{part}</strong>)}
+                  </p>
                 </div>
-                {/* Audio rimosso per ottimizzazione */}
               </div>
                {msg.role === 'user' && (
                 <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center flex-shrink-0">

@@ -2,48 +2,26 @@
 // Tutte le chiamate passano dai proxy same-origin del server (/api/study, /api/chat),
 // che gestiscono la chiave OpenRouter e i modelli gratuiti lato server.
 import { supabase } from './supabaseClient';
-import type { StudyContent } from '../types';
+import type { ChatMessage, StudyContent } from '../types';
 
 // Emoji di riserva: il modello gratuito non restituisce sempre un'emoji per carta.
 const FALLBACK_EMOJIS = ['📘', '✨', '🔬', '🧠', '📐', '🌍', '🎨', '⚗️', '📜', '💡'];
 
 // Valore di riserva: il limite effettivo dipende dal ruolo e arriva da /api/me.
-export const MAX_STUDY_PAGES = 4;
-export const MAX_STUDY_IMAGE_LENGTH = 2_800_000;
+export const DEFAULT_STUDY_PAGES = 4;
+const MAX_STUDY_IMAGE_LENGTH = 2_800_000;
 
-export interface AccountLimits {
-  role: string;
-  maxPages: number;
-  perUser: number;
-  counts: { quiz: number; flashcards: number; keyPoints: number };
-}
-
-let accountLimits: AccountLimits | null = null;
-
-// Limite di pagine correntemente valido (dal ruolo dell'utente, se noto).
-export function currentMaxPages(): number {
-  return accountLimits?.maxPages ?? MAX_STUDY_PAGES;
-}
-
-export function resetAccountLimits(): void {
-  accountLimits = null;
-}
-
-// Legge i limiti del piano dal server. In caso di errore mantiene i valori di
-// riserva, così l'interfaccia resta utilizzabile anche offline.
-export async function fetchAccountLimits(): Promise<AccountLimits | null> {
+export async function fetchStudyPageLimit(accessToken?: string, signal?: AbortSignal): Promise<number | null> {
   try {
-    const response = await fetch('/api/me', { headers: await authHeaders() });
+    const timeout = AbortSignal.timeout(8_000);
+    const response = await fetch('/api/me', {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
     if (!response.ok) return null;
     const data = await response.json();
-    if (!data || typeof data.maxPages !== 'number') return null;
-    accountLimits = {
-      role: typeof data.role === 'string' ? data.role : 'free',
-      maxPages: data.maxPages,
-      perUser: typeof data.perUser === 'number' ? data.perUser : 0,
-      counts: data.counts ?? { quiz: 5, flashcards: 6, keyPoints: 4 },
-    };
-    return accountLimits;
+    return Number.isInteger(data?.maxPages) && data.maxPages >= 1 && data.maxPages <= 10
+      ? data.maxPages : null;
   } catch {
     return null;
   }
@@ -109,8 +87,8 @@ export const generateStudyAids = async (
     .filter(Boolean)
     .map((value) => (value.startsWith('data:') ? value : `data:image/jpeg;base64,${value}`));
 
-  if (!images.length || images.length > currentMaxPages())
-    throw new AiRequestError(`Carica da una a ${currentMaxPages()} pagine per volta.`, 400);
+  if (!images.length)
+    throw new AiRequestError('Carica almeno una pagina per studiare.', 400);
   if (images.some((image) => image.length > MAX_STUDY_IMAGE_LENGTH))
     throw new AiRequestError('Una foto è troppo grande. Rimuovila e caricane una più piccola.', 413);
 
@@ -145,9 +123,14 @@ export const generateStudyAids = async (
 let chatContext = '';
 let chatMessages: { role: 'user' | 'assistant'; content: string }[] = [];
 
-export function startChatSession(systemInstruction: string): void {
-  chatContext = systemInstruction;
-  chatMessages = [];
+export function startChatSession(context: string, history: ChatMessage[] = []): void {
+  chatContext = context;
+  chatMessages = history.flatMap(({ role, text }) =>
+    role === 'system' || !text.trim() ? [] : [{
+      role: role === 'model' ? 'assistant' : 'user',
+      content: text.trim().slice(0, 2000),
+    }],
+  );
 }
 
 export async function sendChatMessage(message: string) {

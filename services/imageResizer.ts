@@ -13,7 +13,7 @@ const getImageDimensions = (file: File): Promise<{width: number, height: number}
             resolve({ width: img.naturalWidth, height: img.naturalHeight });
             URL.revokeObjectURL(imageUrl); // Libera memoria immediatamente
         };
-        img.onerror = (err) => {
+        img.onerror = () => {
             reject(new Error("Impossibile caricare le dimensioni dell'immagine."));
             URL.revokeObjectURL(imageUrl);
         };

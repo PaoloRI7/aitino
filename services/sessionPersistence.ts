@@ -43,8 +43,9 @@ export const loadCurrentSession = (): SessionData | null => {
     const sessionAge = now - sessionData.timestamp;
     const maxAge = SESSION_EXPIRY_HOURS * 60 * 60 * 1000; // Converti ore in millisecondi
     
-    if (sessionAge > maxAge) {
-      // Sessione scaduta, rimuovila
+    if (!Number.isFinite(sessionAge) || sessionAge > maxAge
+        || !Array.isArray(sessionData.processedPages)
+        || !Array.isArray(sessionData.chatHistory)) {
       clearCurrentSession();
       return null;
     }
@@ -65,18 +66,6 @@ export const clearCurrentSession = (): void => {
   } catch (error) {
     console.warn('Impossibile rimuovere la sessione dal localStorage:', error);
   }
-};
-
-/**
- * Verifica se esiste una sessione salvata
- */
-export const hasCurrentSession = (): boolean => {
-  const session = loadCurrentSession();
-  return session !== null && (
-    session.processedPages.length > 0 || 
-    session.studyContent !== null || 
-    session.chatHistory.length > 0
-  );
 };
 
 /**

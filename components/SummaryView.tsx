@@ -1,20 +1,15 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { AudioPlayer } from './AudioPlayer';
 import { CheckIcon, HighlightIcon, SaveIcon, Trash2Icon } from './IconComponents';
 import type { Point } from '../types';
-import { useAuth } from './AuthContext';
 
-const convertMarkdownBold = (text: string | undefined | null): string => {
-  if (!text) return '';
-  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-};
+import { boldParts, cleanSavedSummary, formatSummary } from '../utils/studyFormatting';
 
 interface SummaryViewProps {
   summary: string;
   summaryHtml?: string;
   keyPoints: string[];
   onUpdateSummary: (html: string) => void;
-  currentSessionId?: string | null;
   audioUrl?: string; // URL dell'audio salvato (opzionale)
 }
 
@@ -34,8 +29,11 @@ const getTextNodes = (node: Node): Node[] => {
 };
 
 
-export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, currentSessionId, audioUrl }) => {
-  const { user } = useAuth();
+export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, audioUrl }) => {
+  const formattedSummary = useMemo(
+    () => (summaryHtml && cleanSavedSummary(summaryHtml)) || formatSummary(summary),
+    [summary, summaryHtml],
+  );
   const [highlightMode, setHighlightMode] = useState(false);
   const [isHighlighting, setIsHighlighting] = useState(false);
   const [highlightPath, setHighlightPath] = useState<Point[]>([]);
@@ -149,7 +147,6 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
               if (currentWord.nodeIndex === nextWord.nodeIndex && 
                   nextWord.wordIndex - currentWord.wordIndex <= 2) {
                   
-                  const node = textNodes[currentWord.nodeIndex];
                   const extendedRange = document.createRange();
                   extendedRange.setStart(currentWord.range.startContainer, currentWord.range.startOffset);
                   extendedRange.setEnd(nextWord.range.endContainer, nextWord.range.endOffset);
@@ -220,7 +217,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
     if (!summaryRef.current) return;
     
     const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = summaryHtml || summary;
+    tempDiv.innerHTML = formattedSummary;
 
     const marks = tempDiv.querySelectorAll('mark');
     marks.forEach(mark => {
@@ -233,7 +230,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
     tempDiv.normalize();
 
     onUpdateSummary(tempDiv.innerHTML);
-  }, [onUpdateSummary, summary, summaryHtml]);
+  }, [onUpdateSummary, formattedSummary]);
 
   const handleHighlightButtonClick = () => {
     setHighlightMode(prev => !prev);
@@ -254,7 +251,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
             >
               {highlightMode ? <SaveIcon className="w-5 h-5" /> : <HighlightIcon className="w-5 h-5" />}
             </button>
-            <AudioPlayer text={summary} audioUrl={audioUrl} />
+            <AudioPlayer key={summary} text={summary} audioUrl={audioUrl} />
           </div>
         </div>
         
@@ -299,7 +296,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
             onPointerUp={handlePointerUp}
             onClick={highlightMode ? undefined : handleContentClick}
             className={`prose prose-slate max-w-none text-slate-600 leading-relaxed ${highlightMode ? 'cursor-default touch-none' : ''}`}
-            dangerouslySetInnerHTML={{ __html: summaryHtml || (summary || '').replace(/\n\n/g, '</p><p>').replace(/^/, '<p>').replace(/$/, '</p>') }}
+            dangerouslySetInnerHTML={{ __html: formattedSummary }}
           />
         </div>
       </div>
@@ -311,7 +308,9 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
                 {keyPoints.map((point, index) => (
                     <li key={index} className="flex items-start">
                         <CheckIcon className="w-5 h-5 text-green-500 mr-3 mt-1 flex-shrink-0" />
-                        <span className="text-slate-600" dangerouslySetInnerHTML={{ __html: convertMarkdownBold(point) }} />
+                        <span className="text-slate-600">{boldParts(point).map((part, i) =>
+                            i % 2 === 0 ? part : <strong key={i}>{part}</strong>
+                        )}</span>
                     </li>
                 ))}
             </ul>

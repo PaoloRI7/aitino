@@ -134,12 +134,11 @@ export function normalizeSettings(patch, base = defaultSettings()) {
 
   const roles = {};
   for (const role of ROLE_NAMES) {
-    const src = source.roles?.[role] ?? base.roles?.[role] ?? {};
     roles[role] = {};
     for (const [key, range] of Object.entries(ROLE_LIMITS))
       roles[role][key] = boundedInteger(
         `${role}.${key}`,
-        src[key],
+        source.roles?.[role]?.[key] ?? base.roles[role][key],
         range,
       );
   }

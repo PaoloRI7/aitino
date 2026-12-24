@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import html2canvas from 'html2canvas';
 import type { QuizQuestion } from '../types';
 import { Confetti } from './Confetti';
 import { CheckCircle2Icon, XCircleIcon, ShareIcon } from './IconComponents';
@@ -20,7 +19,6 @@ interface QuestionAttempt {
 
 export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTopic }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [score, setScore] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<'correct' | 'incorrect' | null>(null);
   const [showConfetti, setShowConfetti] = useState(false);
@@ -78,9 +76,6 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
     
     if (isCorrect) {
       setFeedback('correct');
-      if (!isRetryPhase) {
-        setScore(prev => prev + 1);
-      }
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 2000);
       
@@ -198,7 +193,6 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
   
   const handleRestart = () => {
     setCurrentQuestionIndex(0);
-    setScore(0);
     setSelectedAnswer(null);
     setFeedback(null);
     setQuizComplete(false);
@@ -452,20 +446,6 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
     const percentage = Math.round((firstAttemptScore / quiz.length) * 100);
     const emoji = getResultEmoji(percentage);
     
-    // Genera un messaggio giocoso basato sull'argomento di studio
-    const getPlayfulMessage = () => {
-      if (studyTopic) {
-        const messages = [
-          `Ho studiato ${studyTopic} e ora sono un genio! 🧠✨`,
-          `${studyTopic}? Fatto! Prossimo obiettivo: conquistare il mondo! 🌍🚀`,
-          `Appena finito di studiare ${studyTopic} con AiTino! 📚💪`,
-          `${studyTopic} ✅ Cervello potenziato al massimo! 🧠⚡`,
-          `Studio completato: ${studyTopic}! Chi ha detto che imparare è noioso? 😎📖`
-        ];
-        return messages[Math.floor(Math.random() * messages.length)];
-      }
-      return "Ho appena completato un quiz con AiTino! 🎯📚";
-    };
     
     return (
       <div className="flex flex-col items-center justify-center h-full">

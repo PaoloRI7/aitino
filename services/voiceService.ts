@@ -123,29 +123,11 @@ function playTextWithBrowser(text: string): Promise<void> {
 }
 
 class VoiceService {
-  private readonly apiUrl: string;
-  private readonly apiUsername: string;
-  private readonly apiPassword: string;
+  private readonly apiUrl = '/api/speech';
   private audioCache = new Map<string, string>(); // Cache per gli URL audio pre-generati
   private apiUnavailable = false; // Flag per tracciare se l'API esterna è non disponibile
   private generatingAudio = new Set<string>(); // Set per tracciare gli audio in fase di generazione
   private audioReadyCallbacks = new Map<string, ((audioUrl: string | null) => void)[]>(); // Callbacks per notificare quando l'audio è pronto
-
-  constructor() {
-    // Usa sempre /api/speech - in sviluppo proxy Vite, in produzione stesso server/nginx.
-    this.apiUrl = '/api/speech';
-    this.apiUsername = '';
-    this.apiPassword = '';
-    
-    const isDevelopment = import.meta.env.DEV;
-    
-    console.log('[VoiceService] Configurazione:', {
-      isDevelopment,
-      apiUrl: this.apiUrl,
-      proxyType: isDevelopment ? 'Vite' : 'nginx',
-      note: 'Usa proxy server-to-server per evitare CORS'
-    });
-  }
 
   /**
    * Verifica se il servizio è configurato correttamente
@@ -282,7 +264,7 @@ class VoiceService {
    * @param text Il testo per cui registrare il callback
    * @param callback La funzione da chiamare quando l'audio è pronto
    */
-  onAudioReady(text: string, callback: (audioUrl: string | null) => void): void {
+  onAudioReady(text: string, callback: (audioUrl: string | null) => void): () => void {
     const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
     const cacheKey = this.getCacheKey(cleanText);
     
@@ -290,6 +272,11 @@ class VoiceService {
       this.audioReadyCallbacks.set(cacheKey, []);
     }
     this.audioReadyCallbacks.get(cacheKey)!.push(callback);
+    return () => {
+      const remaining = this.audioReadyCallbacks.get(cacheKey)?.filter((item) => item !== callback);
+      if (remaining?.length) this.audioReadyCallbacks.set(cacheKey, remaining);
+      else this.audioReadyCallbacks.delete(cacheKey);
+    };
   }
 
   /**

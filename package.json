@@ -23,7 +23,6 @@
     "@supabase/supabase-js": "^2.89.0",
     "canvas-confetti": "^1.9.4",
     "dotenv": "^17.2.3",
-    "html2canvas": "^1.4.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.2.1"

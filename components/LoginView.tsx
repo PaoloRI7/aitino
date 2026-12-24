@@ -11,7 +11,7 @@ interface LoginViewProps {
 export const LoginView: React.FC<LoginViewProps> = ({ onSwitchToRegister, showEmailConfirmationMessage = false }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const { signIn, loading, error, clearError } = useAuth();
+    const { signIn, loading, error } = useAuth();
 
     // Removed useEffect cleanup to prevent error clearing during login attempts
     // Errors will be cleared only when switching views or closing modal

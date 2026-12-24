@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient';
 import type { StudySession, ProcessedPage } from '../types';
 import type { User } from '@supabase/supabase-js';
 import { incrementUserStars } from './starsService';
+import { voiceService } from './voiceService';
 
 // === Utils ===================================================================
 
@@ -107,9 +108,6 @@ export const saveSession = async (
     // Salva l'audio su Supabase SOLO se la sessione ha già un ID definitivo
     // Questo evita di creare file temporanei che occupano spazio inutilmente
     try {
-      // Importa il voiceService dinamicamente per evitare dipendenze circolari
-      const { voiceService } = await import('./voiceService');
-      
       // Usa getCachedAudioBlob per evitare chiamate API non necessarie
       console.log('[StorageService] Controllo cache audio per il riassunto...');
       const audioBlob = await voiceService.getCachedAudioBlob(session.content.summary);

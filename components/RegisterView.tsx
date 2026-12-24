@@ -11,7 +11,7 @@ interface RegisterViewProps {
 export const RegisterView: React.FC<RegisterViewProps> = ({ onSwitchToLogin, onRegistrationSuccess }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const { signUp, loading, error, clearError } = useAuth();
+    const { signUp, loading, error } = useAuth();
     const [message, setMessage] = useState('');
 
      // Removed useEffect cleanup to prevent error clearing during registration attempts

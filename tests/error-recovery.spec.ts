@@ -91,11 +91,24 @@ test("429 e 503: l’attesa non invia richieste e il 503 permette di riprovare",
 test("il caricamento mostra il limite effettivo di quattro pagine", async ({
   page,
 }) => {
+  await page.route("**/api/me", route => route.fulfill({ json: { maxPages: 4 } }));
   await openUpload(page, 4);
   await expect(page.getByText("Max 4 pagine")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Aggiungi pagina" }),
   ).toHaveCount(0);
+});
+
+test("il limite del piano permette di inviare più di quattro pagine", async ({ page }) => {
+  await page.route("**/api/me", route => route.fulfill({ json: { maxPages: 6 } }));
+  await page.route("**/api/study", async (route) => {
+    expect(route.request().postDataJSON().images).toHaveLength(5);
+    await route.fulfill({ status: 503, json: { error: "Provider non disponibile." } });
+  });
+  await openUpload(page, 5);
+  await expect(page.getByRole("button", { name: "Aggiungi pagina" })).toBeVisible();
+  await page.getByRole("button", { name: "Studia Ora" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Provider non disponibile.");
 });
 
 test("il tutor conserva la domanda fallita e il materiale si può salvare senza audio", async ({ page }) => {
@@ -106,7 +119,10 @@ test("il tutor conserva la domanda fallita e il materiale si può salvare senza 
     localStorage.setItem('aitino_current_session', JSON.stringify({
       processedPages: [],
       studyContent: { title: 'Acqua', fullText: 'Il ciclo dell’acqua', summary: 'Il Sole riscalda l’acqua.', keyPoints: [], flashcards: [], quiz: [] },
-      chatHistory: [],
+      chatHistory: [
+        { role: 'user', text: 'Che cos’è il ciclo dell’acqua?' },
+        { role: 'model', text: 'È un ciclo **naturale**. <em>Fonte</em>' },
+      ],
       currentSessionId: null,
       activeTab: 'qa',
       timestamp: Date.now(),
@@ -114,12 +130,18 @@ test("il tutor conserva la domanda fallita e il materiale si può salvare senza 
   });
   await page.route('**/api/chat', async route => {
     calls++;
-    expect(route.request().postDataJSON().messages).toEqual([{ role: 'user', content: 'Da dove viene il vapore?' }]);
+    expect(route.request().postDataJSON().messages).toEqual([
+      { role: 'user', content: 'Che cos’è il ciclo dell’acqua?' },
+      { role: 'assistant', content: 'È un ciclo **naturale**. <em>Fonte</em>' },
+      { role: 'user', content: 'Da dove viene il vapore?' },
+    ]);
     await route.fulfill(calls === 1
       ? { status: 503, json: { error: 'Tutor momentaneamente non disponibile.' } }
       : { json: { text: 'L’acqua riscaldata evapora.' } });
   });
   await page.goto('/');
+  await expect(page.getByText('<em>Fonte</em>', { exact: false })).toBeVisible();
+  await expect(page.locator('strong').getByText('naturale', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Salva Sessione' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Condividi Sessione' })).toBeEnabled();
   const question = page.getByPlaceholder('Fai una domanda per chiarimenti...');
@@ -132,4 +154,48 @@ test("il tutor conserva la domanda fallita e il materiale si può salvare senza 
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(calls).toBe(2);
   expect(exceptions).toEqual([]);
+});
+
+test("Iscritti non ripete una richiesta fallita e permette di riprovare", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('aitino-admin-token', 'token-di-test'));
+  await page.route('**/services/supabaseClient.ts*', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `const session = { access_token: 'test', user: { id: 'test', email: 'test@example.invalid' } };
+      export const supabase = { auth: {
+        onAuthStateChange(callback) {
+          queueMicrotask(() => callback('INITIAL_SESSION', session));
+          return { data: { subscription: { unsubscribe() {} } } };
+        },
+        getUser: async () => ({ data: { user: null } }),
+      } };`,
+  }));
+  await page.route('**/api/me', route => route.fulfill({ json: { maxPages: 4 } }));
+  const settings = {
+    models: { text: [], vision: [], chat: [], speech: [] },
+    limits: { daily: 45, minute: 15, perUser: 12 },
+    prompts: { study: '', chat: '' },
+    counts: { quiz: 5, flashcards: 6, keyPoints: 4 },
+    roles: { free: { maxPages: 4, perUser: 12 }, premium: { maxPages: 8, perUser: 60 } },
+  };
+  await page.route('**/api/admin/settings', route => route.fulfill({
+    json: {
+      settings, defaults: settings, catalog: {},
+      quota: { used: 0, limit: 45, remaining: 45, resetsAt: new Date().toISOString() },
+      aiConfigured: true, usersConfigured: true,
+    },
+  }));
+  let calls = 0;
+  await page.route('**/api/admin/users', route => route.fulfill(++calls === 1
+    ? { status: 502, json: { error: 'Iscritti non disponibili.' } }
+    : { json: { users: [], roles: ['free', 'premium'] } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Menu utente' }).click();
+  await page.getByRole('button', { name: 'Impostazioni', exact: true }).click();
+  await page.getByRole('tab', { name: 'Iscritti' }).click();
+  await expect(page.getByText('Iscritti non disponibili.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aggiorna' })).toBeEnabled();
+  expect(calls).toBe(1);
+  await page.getByRole('button', { name: 'Aggiorna' }).click();
+  await expect(page.getByText('Iscritti non disponibili.')).toHaveCount(0);
+  expect(calls).toBe(2);
 });

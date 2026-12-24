@@ -57,18 +57,6 @@ export const UserIcon = (props: IconProps) => (
   </svg>
 );
 
-// Icona Google Gemini (stelline)
-export const GeminiIcon = (props: IconProps) => (
-  <svg {...props} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M12 2L13.5 8.5L20 10L13.5 11.5L12 18L10.5 11.5L4 10L10.5 8.5L12 2Z" fill="currentColor"/>
-    <path d="M17 14L17.8 17L21 17.8L17.8 18.6L17 22L16.2 18.6L13 17.8L16.2 17L17 14Z" fill="currentColor" fillOpacity="0.7"/>
-  </svg>
-);
-
-// Manteniamo l'alias per retrocompatibilità
-export const MistralIcon = GeminiIcon;
-
-
 export const SendIcon = (props: IconProps) => (
     <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
