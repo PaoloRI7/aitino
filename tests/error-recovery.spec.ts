@@ -188,9 +188,7 @@ test("Iscritti non ripete una richiesta fallita e permette di riprovare", async 
   await page.route('**/api/admin/users', route => route.fulfill(++calls === 1
     ? { status: 502, json: { error: 'Iscritti non disponibili.' } }
     : { json: { users: [], roles: ['free', 'premium'] } }));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Menu utente' }).click();
-  await page.getByRole('button', { name: 'Impostazioni', exact: true }).click();
+  await page.goto('/admin');
   await page.getByRole('tab', { name: 'Iscritti' }).click();
   await expect(page.getByText('Iscritti non disponibili.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Aggiorna' })).toBeEnabled();

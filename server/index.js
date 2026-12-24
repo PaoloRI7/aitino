@@ -262,11 +262,27 @@ function applySettings(next) {
 const mime = {
   ".html": "text/html",
   ".js": "text/javascript",
+  ".mjs": "text/javascript",
   ".css": "text/css",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".map": "application/json",
+  ".txt": "text/plain",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".woff": "font/woff",
   ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
 };
+// Nome file con hash del contenuto (es. index-a1b2c3d4.js): Vite lo genera a
+// ogni build, quindi il file e' immutabile e si puo' mettere in cache a lungo.
+const HASHED_ASSET = /-[A-Za-z0-9_-]{8,}\.[^./]+$/;
 
 export const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -419,6 +435,16 @@ export const server = createServer(async (req, res) => {
         "Pagina non trovata. Esegui npm run build oppure usa npm run dev.",
       );
     }
+    // Cache busting: gli asset con hash nel nome (generati da Vite in /assets/)
+    // sono immutabili e restano in cache a lungo; l'HTML e i file senza hash
+    // vengono sempre rivalidati, cosi' dopo un deploy il browser carica subito
+    // la nuova interfaccia e i relativi asset.
+    const immutable =
+      decoded.startsWith("/assets/") && HASHED_ASSET.test(decoded);
+    res.setHeader(
+      "Cache-Control",
+      immutable ? "public, max-age=31536000, immutable" : "no-cache",
+    );
     res.writeHead(200, {
       "Content-Type": mime[extname(file)] || "application/octet-stream",
     });

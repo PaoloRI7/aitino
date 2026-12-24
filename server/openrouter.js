@@ -11,6 +11,14 @@ const API = "https://openrouter.ai/api/v1";
 const ATTEMPT_TIMEOUT_MS = 40_000;
 const OPERATION_TIMEOUT_MS = 105_000;
 const CATALOG_TTL_MS = 3_600_000;
+// Etichette delle fasi usate nei messaggi d'errore, per indicare quale elenco
+// di modelli va ampliato dalla dashboard.
+const PHASE_LABELS = {
+  text: "Testo",
+  vision: "Visione / OCR",
+  chat: "Chat tutor",
+  speech: "Voce / TTS",
+};
 export const DEFAULT_MODELS = {
   // Free pools are shared and often rate-limited upstream: the most reliable
   // families go first, and the retry loop falls through the rest when needed.
@@ -95,6 +103,21 @@ function orderModels(models, preferred) {
       (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || a.id.localeCompare(b.id)
     );
   });
+}
+
+// Con i modelli a pagamento attivi riserva l'ultimo tentativo disponibile a un
+// modello a pagamento configurato. Il pool gratuito condiviso e' spesso saturo:
+// senza questa riserva il budget di tentativi si esaurirebbe sui gratuiti e i
+// modelli a pagamento aggiunti dalla dashboard non verrebbero mai provati.
+// L'ordine scelto dall'operatore resta intatto per tutti gli altri tentativi.
+function reservePaidSlot(candidates, maxAttempts) {
+  const paidIndex = candidates.findIndex((m) => !m.id.endsWith(":free"));
+  if (candidates.length <= maxAttempts || paidIndex < 0) return candidates;
+  if (paidIndex < maxAttempts) return candidates;
+  const ordered = candidates.slice();
+  const [paid] = ordered.splice(paidIndex, 1);
+  ordered.splice(maxAttempts - 1, 0, paid);
+  return ordered;
 }
 
 export class OpenRouter {
@@ -338,11 +361,22 @@ export class OpenRouter {
         0,
         "NO_COMPATIBLE_MODEL",
       );
-    const candidates = compatible.filter(
+    const available = compatible.filter(
       (m) => (this.cooldowns.get(m.id) || 0) <= Date.now(),
     );
-    const failures = [];
+    // Una richiesta consuma una sola unita' di quota anche se il retry interno
+    // prova piu' modelli: altrimenti un singolo "Studia" brucerebbe tante
+    // richieste quanti sono i fallback. Se nessun modello e' disponibile non
+    // si addebita nulla.
+    if (available.length)
+      this.store.reserve(actor, Date.now(), perUserLimit);
     const maxAttempts = this.attemptLimit();
+    // Con i modelli a pagamento attivi assicura che almeno uno venga provato
+    // entro il budget di tentativi (vedi reservePaidSlot).
+    const candidates = this.allowPaid()
+      ? reservePaidSlot(available, maxAttempts)
+      : available;
+    const failures = [];
     let attempted = 0;
     for (const model of candidates) {
       if (attempted >= maxAttempts || operation.aborted) break;
@@ -350,7 +384,6 @@ export class OpenRouter {
         kind === "speech"
           ? this.speechBody(model, payload)
           : this.textBody(model, kind, payload);
-      this.store.reserve(actor, Date.now(), perUserLimit);
       attempted++;
       const attempt = AbortSignal.any([
         operation,
@@ -488,11 +521,12 @@ export class OpenRouter {
     const incomplete = failures.some(
       ({ reason }) => reason === "invalid_response",
     );
+    const phase = PHASE_LABELS[kind] || kind;
     throw new AppError(
       503,
       incomplete
         ? "L'AI non ha prodotto un risultato completo. Riprova o usa meno pagine per volta."
-        : "I modelli configurati sono momentaneamente occupati o non raggiungibili. Riprova tra poco o aggiungine altri nella dashboard.",
+        : `I modelli configurati per "${phase}" sono momentaneamente occupati o non raggiungibili. Riprova tra poco o aggiungine altri per questa fase nella dashboard.`,
       retry,
       incomplete ? "AI_INCOMPLETE" : "AI_UNAVAILABLE",
     );

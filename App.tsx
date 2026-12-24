@@ -154,6 +154,15 @@ export default function App() {
     }
   }, []);
 
+  // L'area di amministrazione non è collegata dai menu utente: si raggiunge
+  // solo da un URL dedicato (es. https://aitino.russolillo.com/admin).
+  useEffect(() => {
+    if (/(?:^|\/)admin\/?$/.test(window.location.pathname)) {
+      setMainView('admin');
+      setPreviousMainView('upload');
+    }
+  }, []);
+
   // Gestione dei parametri URL per sessioni condivise
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -260,6 +269,17 @@ export default function App() {
       setMainView(previousMainView);
     }
   }, [previousMainView]);
+
+  // Chiudendo la dashboard si ripulisce l'URL dedicato, così un refresh non la
+  // riapre e non resta nell'area di amministrazione.
+  const closeAdmin = useCallback(() => {
+    window.history.replaceState(
+      {},
+      document.title,
+      window.location.pathname.replace(/\/admin\/?$/, '/') || '/',
+    );
+    goBack();
+  }, [goBack]);
 
   useEffect(() => {
       // Chiudi solo se login riuscito (utente presente e non in caricamento)
@@ -742,7 +762,7 @@ export default function App() {
       case 'credits':
         return <CreditsView onClose={goBack} />;
       case 'admin':
-        return <AdminView onClose={goBack} />;
+        return <AdminView onClose={closeAdmin} />;
       default:
         return renderUploadView();
     }

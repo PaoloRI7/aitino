@@ -108,7 +108,7 @@ test("input schemas reject remote image URLs, empty sources, and assistant-only 
     }).success,
   );
 });
-test("ordered fallback uses second free model, counts failure, and caches subsequent call", async () => {
+test("ordered fallback uses second free model and charges a single quota unit", async () => {
   let calls = 0;
   const ids = [];
   const { router, store } = setup(async (url, options) => {
@@ -137,7 +137,7 @@ test("ordered fallback uses second free model, counts failure, and caches subseq
   };
   const result = await router.run("text", input, "a");
   assert.equal(result.model, "test/second:free");
-  assert.equal(store.usage().used, 2);
+  assert.equal(store.usage().used, 1);
   assert.equal((await router.run("text", input, "a")).cached, true);
   assert.equal(calls, 2);
   assert.deepEqual(
@@ -220,7 +220,9 @@ test("shared provider limits trigger fallback and expose cooldown once all model
     code: "AI_UNAVAILABLE",
   });
   assert.equal(calls, 2);
-  assert.equal(store.usage().used, 2);
+  // La prima richiesta fallisce ma addebita una sola unita'; la seconda, con
+  // tutti i modelli in cooldown, non ne addebita nessuna.
+  assert.equal(store.usage().used, 1);
 });
 
 test("a broken catalog returns a retryable error without charging quota", async (t) => {
@@ -248,7 +250,7 @@ test("incomplete model output is distinguished from provider downtime", async (t
     router.run("text", { text: "Documento", images: [] }, "a"),
     { status: 503, code: "AI_INCOMPLETE" },
   );
-  assert.equal(store.usage().used, 2);
+  assert.equal(store.usage().used, 1);
 });
 test("TTS filters out paid models and shares text quota; successful audio cached", async () => {
   const speech = (id) => ({
@@ -382,6 +384,49 @@ test("paid models run only after the dashboard enables them", async (t) => {
   // Senza il limite di prezzo il provider puo' spendere credito.
   assert.equal(request.provider.max_price, undefined);
   assert.equal(result.model, "openai/gpt-4o");
+});
+
+test("a paid model is reached even when free candidates fill the attempt budget", async (t) => {
+  const store = new Store(":memory:");
+  const free = ["a/best:free", "a/second:free", "a/third:free"];
+  const paid = "openai/gpt-4o";
+  const seen = [];
+  const router = new OpenRouter({
+    key: "test-only",
+    store,
+    settings: {
+      models: { text: [...free, paid], vision: [], chat: [], speech: [] },
+      allowPaidModels: true,
+      maxAttempts: 3,
+      limits: { daily: 45, minute: 15, perUser: 12 },
+    },
+    models: { text: [], vision: [], speech: [] },
+    fetcher: async (url, options) => {
+      if (url.endsWith("/models"))
+        return json({
+          data: [...free.map((id) => model(id)), model(paid, true, "0.01")],
+        });
+      const body = JSON.parse(options.body);
+      seen.push(body.model);
+      if (body.model !== paid) return new Response("busy", { status: 503 });
+      return json({
+        model: body.model,
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(valid) },
+          },
+        ],
+      });
+    },
+  });
+  t.after(() => store.close());
+  const result = await router.run("text", { text: "Documento", images: [] }, "a");
+  // I tre gratuiti sarebbero i primi per ordine, ma il modello a pagamento
+  // occupa l'ultimo tentativo disponibile e viene quindi provato.
+  assert.equal(result.model, paid);
+  assert.deepEqual(seen, [free[0], free[1], paid]);
+  assert.equal(store.usage().used, 1);
 });
 
 test("without the dashboard toggle the same paid model is never used", async (t) => {

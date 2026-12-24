@@ -152,12 +152,13 @@ Non serve nessun build sul server.
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only**: abilita la scheda **Iscritti** (elenco utenti e assegnazione ruolo). Vuoto = scheda disattivata |
 | `AI_DAILY_LIMIT` / `AI_MINUTE_LIMIT` / `AI_USER_DAILY_LIMIT` / `AI_MAX_ATTEMPTS` / `AI_ALLOW_GUEST` | quote |
 | `OPENROUTER_*_MODELS` / `OPENROUTER_SPEECH_VOICE` | opzionali (esistono i default) |
-| `ADMIN_TOKEN` | sblocca la dashboard impostazioni (menu → Impostazioni); vuoto = disattivata. Min 8 caratteri |
+| `ADMIN_TOKEN` | sblocca la dashboard impostazioni (raggiungibile su `/admin`); vuoto = disattivata. Min 8 caratteri |
 
 ## Dashboard impostazioni
 
-Dal menu utente → **Impostazioni** si apre la dashboard protetta da `ADMIN_TOKEN`
-(inserito una volta e conservato in `sessionStorage`). Ha due schede:
+La dashboard è protetta da `ADMIN_TOKEN` (inserito una volta e conservato in
+`sessionStorage`) e **non è collegata dai menu dell'utente**: si apre solo
+dall'URL dedicato `https://<tuo-dominio>/admin`. Ha due schede:
 **Impostazioni** e **Iscritti**.
 
 ### Scheda Impostazioni
