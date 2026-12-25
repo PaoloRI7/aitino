@@ -3,7 +3,7 @@ import type { QuizQuestion } from '../types';
 import { Confetti } from './Confetti';
 import { CheckCircle2Icon, XCircleIcon, ShareIcon } from './IconComponents';
 import { analytics } from '../services/analytics';
-import { logoAitino, aitinoBackchetta, aitinoLibro } from '../assets/images';
+import { AiTinoCharacter } from './AiTinoCharacter';
 
 interface QuizViewProps {
   quiz: QuizQuestion[];
@@ -451,12 +451,8 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
       <div className="flex flex-col items-center justify-center h-full">
         <div ref={resultRef} className="text-center animate-fade-in flex flex-col items-center justify-center p-6 bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl shadow-lg w-full max-w-lg">
             {/* Logo grande in alto */}
-            <div className="mb-4">
-                <img 
-                  src={logoAitino}
-                  alt="Logo AiTino"
-                  className="w-20 h-20 object-contain mx-auto"
-                />
+            <div className="mb-4 flex flex-col items-center">
+                <AiTinoCharacter variant="logo" size={80} title="Logo AiTino" className="mx-auto" />
                 <span className="block font-bold text-2xl tracking-wider text-slate-700 mt-2" style={{ fontFamily: 'Fredoka, sans-serif', fontWeight: '700' }}>AiTINO</span>
             </div>
             
@@ -551,11 +547,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
               </p>
             </div>
             <div className="flex justify-start ml-4 -mt-2">
-              <img 
-                src={aitinoLibro} 
-                alt="AiTino con libro" 
-                className="w-12 h-12 object-contain relative z-20"
-              />
+              <AiTinoCharacter variant="book" size={48} title="AiTino con libro" className="relative z-20" />
             </div>
           </div>
         </div>
@@ -591,11 +583,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ quiz, sessionTitle, studyTop
             <h4 className="text-base font-bold text-slate-800">{currentQuestion.question}</h4>
           </div>
           <div className="flex justify-start ml-4 -mt-2">
-            <img 
-              src={aitinoBackchetta} 
-              alt="AiTino con bacchetta" 
-              className="w-12 h-12 object-contain relative z-20"
-            />
+            <AiTinoCharacter variant="wand" size={48} title="AiTino con bacchetta" className="relative z-20" />
           </div>
         </div>
       </div>

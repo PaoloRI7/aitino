@@ -52,7 +52,10 @@ test("attesa e partita condividono la stessa richiesta AI", async ({page}, info)
   await page.getByRole('button',{name:'Rigioca'}).click();
   await expect(track).toBeFocused();
   finish();
-  await page.getByRole('button',{name:'Apri il materiale'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('AiTino ha finito');
+  await page.getByRole('button',{name:'Vai allo studio'}).click();
   await expect(page.getByRole('button',{name:'Salva Sessione'})).toBeVisible();
   expect(calls).toBe(1);
 });

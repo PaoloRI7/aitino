@@ -1,5 +1,5 @@
 import React from 'react';
-import { logoAitino } from '../assets/images';
+import { AiTinoCharacter } from './AiTinoCharacter';
 
 interface LoaderProps {
     message?: string;
@@ -22,10 +22,11 @@ export const Loader: React.FC<LoaderProps> = ({ message, description }) => {
   return (
     <div className="flex flex-col items-center justify-center p-8 space-y-6 w-full h-full">
       <div className="relative w-40 h-40 flex items-center justify-center">
-        <img 
-          src={logoAitino}
-          alt="AiTino Logo"
-          className="h-16 w-16 animate-bounce absolute z-10"
+        <AiTinoCharacter
+          variant="logo"
+          size={72}
+          title="AiTino Logo"
+          className="absolute z-10 animate-bounce"
         />
         {sparkles.map((s, i) => (
           <div

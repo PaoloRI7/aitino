@@ -1,6 +1,7 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 
 import { Header } from './components/Header';
+import { AiTinoCharacter } from './components/AiTinoCharacter';
 import { PageGallery } from './components/PageGallery';
 import { StudyAids } from './components/StudyAids';
 import { Loader } from './components/Loader';
@@ -33,10 +34,12 @@ import {
   setupPageRefreshWarning 
 } from './services/sessionPersistence';
 import { analytics } from './services/analytics';
-import { logoAitino } from './assets/images';
 
+const Runner = lazy(() =>
+  import('./components/MiniGame').then((m) => ({ default: m.MiniGame })),
+);
 
-type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admin';
+type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admin' | 'game';
 
 interface ImageToCrop {
     url: string;
@@ -777,7 +780,13 @@ export default function App() {
     <>
       <div className="text-center">
         <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-1">Carica le pagine e studia più veloce con Aitino.</h2>
-        <p className="text-slate-600 max-w-2xl mx-auto mb-6">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
+        <p className="text-slate-600 max-w-2xl mx-auto mb-4">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
+        <button
+          onClick={() => navigateTo('game')}
+          className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-br from-amber-400 to-orange-500 text-white font-bold rounded-full shadow-lg shadow-amber-500/30 hover:shadow-xl hover:-translate-y-0.5 transition-all"
+        >
+          🎮 Gioca alla Biblioteca sospesa
+        </button>
       </div>
       <div className="mb-6"><PageGallery pages={processedPages} maxPages={maxPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
       
@@ -810,10 +819,11 @@ export default function App() {
       <div 
         className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center p-8"
       >
-        <img 
-          src={logoAitino} 
-          alt="AiTino gattino mago" 
-          className="w-48 h-48 md:w-56 md:w-56 mb-6 drop-shadow-2xl animate-fade-in-down animate-cauldron-bob" 
+        <AiTinoCharacter 
+          variant="logo"
+          size={208}
+          title="AiTino gattino mago"
+          className="mb-6 drop-shadow-2xl animate-fade-in-down" 
         />
         <h1 
           className="text-6xl md:text-7xl font-extrabold text-slate-800 mb-3 animate-fade-in-down tracking-widest" 
@@ -869,6 +879,20 @@ export default function App() {
                           message="Caricamento in corso..."
                           description="Attendere prego..."
                         />
+                        ) : mainView === 'game' ? (
+                            <section className="flex-1 overflow-auto p-4 sm:p-8">
+                                <div className="mx-auto max-w-2xl">
+                                    <button
+                                        onClick={goBack}
+                                        className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-slate-700 shadow-md hover:bg-white"
+                                    >
+                                        ← Torna indietro
+                                    </button>
+                                    <Suspense fallback={<Loader message="Preparo la pista..." description="AiTino sistema gli ultimi ostacoli." />}>
+                                        <Runner />
+                                    </Suspense>
+                                </div>
+                            </section>
                         ) : (
                             <div className="container mx-auto p-4 md:p-8 flex-1 overflow-y-auto">
                             <div>

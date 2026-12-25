@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { Flashcard } from '../types';
 import { ChevronLeftIcon, ChevronRightIcon, RotateCwIcon } from './IconComponents';
 import { analytics } from '../services/analytics';
-import { aitinoLibro } from '../assets/images';
+import { AiTinoCharacter } from './AiTinoCharacter';
 
 interface FlashcardViewProps {
   flashcards: Flashcard[];
@@ -173,11 +173,7 @@ export const FlashcardView: React.FC<FlashcardViewProps> = ({ flashcards }) => {
             
             {/* Personaggio AiTino con libro */}
             <div className="mt-6 flex justify-center">
-                <img 
-                    src={aitinoLibro} 
-                    alt="AiTino con libro" 
-                    className="w-24 h-24"
-                />
+                <AiTinoCharacter variant="book" size={96} title="AiTino con libro" />
             </div>
         </div>
     );

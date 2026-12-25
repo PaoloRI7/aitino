@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { ChatMessage } from '../types';
 import { UserIcon, SendIcon } from './IconComponents';
-import { logoAitino } from '../assets/images';
+import { AiTinoCharacter } from './AiTinoCharacter';
 import { boldParts } from '../utils/studyFormatting';
 
 interface ChatViewProps {
@@ -43,7 +43,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
             <div key={index} className={`flex items-start gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.role === 'model' && (
                 <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
-                    <img src={logoAitino} alt="AiTino" className="w-5 h-5"/>
+                    <AiTinoCharacter variant="logo" size={20} title="AiTino"/>
                 </div>
               )}
               <div className={`max-w-md ${msg.role === 'user' ? 'bg-green-500 text-white rounded-br-lg' : 'bg-slate-100 text-slate-700 rounded-bl-lg'} rounded-2xl`}>
@@ -63,7 +63,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ messages, onSendMessage, isA
           {isAnswering && messages[messages.length-1]?.role === 'user' && (
                <div className="flex items-start gap-4 justify-start">
                    <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
-                       <img src={logoAitino} alt="AiTino" className="w-5 h-5"/>
+                       <AiTinoCharacter variant="logo" size={20} title="AiTino"/>
                    </div>
                    <div className="max-w-md p-3 rounded-2xl bg-slate-100 text-slate-700 rounded-bl-lg">
                        <div className="flex items-center space-x-1">

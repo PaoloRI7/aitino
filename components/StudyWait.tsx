@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from "react";
-import { aitinoLibro } from "../assets/images";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { AiTinoCharacter } from "./AiTinoCharacter";
 
 const Runner = lazy(() =>
   import("./MiniGame").then((m) => ({ default: m.MiniGame })),
@@ -13,6 +13,12 @@ export function StudyWait({
   onOpen(): void;
 }) {
   const [playing, setPlaying] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  // Un nuovo ciclo di elaborazione ripropone la domanda a fine lavoro.
+  useEffect(() => {
+    if (!ready) setDismissed(false);
+  }, [ready]);
+  const blocked = ready && playing && !dismissed;
   return (
     <section className="flex-1 overflow-auto bg-teal-50 p-4 sm:p-8">
       <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-lg">
@@ -22,10 +28,11 @@ export function StudyWait({
         <div className="p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-5">
             {!playing && (
-              <img
-                src={aitinoLibro}
-                className="w-28 sm:w-40 aspect-square object-contain"
-                alt="AiTino legge il suo libro"
+              <AiTinoCharacter
+                variant="book"
+                size={140}
+                title="AiTino legge il suo libro"
+                className="shrink-0"
               />
             )}
             <div role="status" className="flex-1 min-w-[12rem]">
@@ -53,7 +60,7 @@ export function StudyWait({
               ))}
             </div>
           )}
-          {ready && (
+          {ready && !playing && (
             <button
               onClick={onOpen}
               className="mt-4 rounded-full bg-teal-800 px-6 py-3 font-bold text-white"
@@ -65,7 +72,7 @@ export function StudyWait({
             {playing ? (
               <>
                 <Suspense fallback={<p>Preparo la pista…</p>}>
-                  <Runner />
+                  <Runner paused={blocked} />
                 </Suspense>
                 <button
                   onClick={() => setPlaying(false)}
@@ -74,13 +81,14 @@ export function StudyWait({
                   Esci dal gioco
                 </button>
               </>
-            ) : !ready ? (
+            ) : (
               <>
                 <h3 className="font-bold text-teal-950">
                   Una partita mentre aspetti?
                 </h3>
                 <p className="mb-3 text-sm text-slate-600">
-                  Puoi anche restare qui. L’AI continua in entrambi i casi.
+                  La biblioteca sospesa non finisce mai: corri, raccogli stelle e
+                  potenziamenti. L’AI continua in ogni caso.
                 </p>
                 <button
                   onClick={() => setPlaying(true)}
@@ -89,10 +97,48 @@ export function StudyWait({
                   Gioca mentre aspetti
                 </button>
               </>
-            ) : null}
+            )}
           </div>
         </div>
       </div>
+      {blocked && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="study-ready-title"
+            className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl animate-fade-in-fast"
+          >
+            <div className="flex justify-center">
+              <AiTinoCharacter variant="wand" size={120} />
+            </div>
+            <h2
+              id="study-ready-title"
+              className="mt-2 text-2xl font-bold text-teal-950"
+            >
+              AiTino ha finito!
+            </h2>
+            <p className="mt-2 text-slate-600">
+              Il tuo materiale di studio è pronto. Vuoi andare allo studio o
+              continuare a giocare?
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                onClick={onOpen}
+                className="rounded-full bg-teal-800 px-6 py-3 font-bold text-white"
+              >
+                Vai allo studio
+              </button>
+              <button
+                onClick={() => setDismissed(true)}
+                className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950"
+              >
+                Continua a giocare
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
