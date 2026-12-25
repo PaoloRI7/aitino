@@ -1,105 +1,78 @@
 // services/imageProcessor.ts
-import type { Point } from '../types';
+import type { Point } from "../types";
 
-/**
- * Attende che OpenCV.js sia caricato e pronto.
- * Include un timeout per evitare blocchi indefiniti.
- */
-const cvReady = new Promise<void>((resolve, reject) => {
-    const startTime = Date.now();
-    const timeout = 30000; // 30 secondi di timeout
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    const checkCvIsReady = () => {
-        if (window.cv && typeof window.cv.imread === 'function') {
-            resolve();
-        } else if (Date.now() - startTime > timeout) {
-            reject(new Error("Timeout: OpenCV.js non è riuscito a caricarsi in 30 secondi."));
-        } else {
-            setTimeout(checkCvIsReady, 100);
-        }
-    };
-    checkCvIsReady();
-});
+export function validCorners(points: Point[]) {
+  return (
+    points.length === 4 &&
+    points.every((a, i) => {
+      const b = points[(i + 1) % 4],
+        c = points[(i + 2) % 4];
+      return (
+        distance(a, b) >= 2 &&
+        (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > 1
+      );
+    })
+  );
+}
 
-
-/**
- * Pre-processa un'immagine usando 4 punti forniti dall'utente per
- * ritagliare e raddrizzare la prospettiva.
- * @param imageBitmap L'ImageBitmap dell'immagine da processare.
- * @param userPoints I quattro punti {x, y} selezionati dall'utente.
- * @returns Un data URL dell'immagine processata.
- */
-export const processImageWithCorners = async (imageBitmap: ImageBitmap, userPoints: Point[]): Promise<string> => {
-  try {
-    await cvReady;
-    const cv = window.cv;
-    
-    // CORREZIONE: cv.imread non accetta direttamente ImageBitmap.
-    // Dobbiamo prima disegnarlo su un canvas temporaneo.
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = imageBitmap.width;
-    tempCanvas.height = imageBitmap.height;
-    const ctx = tempCanvas.getContext('2d');
-    if (!ctx) {
-        throw new Error("Impossibile ottenere il contesto 2D del canvas temporaneo per l'elaborazione.");
+export function processImageWithCorners(
+  bitmap: ImageBitmap,
+  points: Point[],
+): string {
+  if (!validCorners(points))
+    throw new Error("Angoli incrociati o troppo vicini.");
+  const [a, b, c, d] = points,
+    sw = bitmap.width,
+    sh = bitmap.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = sw;
+  canvas.height = sh;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(bitmap, 0, 0);
+  const src = ctx.getImageData(0, 0, sw, sh).data;
+  const w = Math.round(Math.max(distance(a, b), distance(d, c)));
+  const h = Math.round(Math.max(distance(a, d), distance(b, c)));
+  canvas.width = w;
+  canvas.height = h;
+  const image = ctx.createImageData(w, h),
+    dst = image.data;
+  // Omografia inversa dal rettangolo di destinazione al quadrilatero della foto.
+  const dx1 = b.x - c.x,
+    dx2 = d.x - c.x,
+    dx3 = a.x - b.x + c.x - d.x;
+  const dy1 = b.y - c.y,
+    dy2 = d.y - c.y,
+    dy3 = a.y - b.y + c.y - d.y;
+  const det = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / det,
+    k = (dx1 * dy3 - dx3 * dy1) / det;
+  const ax = b.x - a.x + g * b.x,
+    bx = d.x - a.x + k * d.x;
+  const ay = b.y - a.y + g * b.y,
+    by = d.y - a.y + k * d.y;
+  for (let y = 0, out = 0; y < h; y++) {
+    const v = y / (h - 1);
+    for (let x = 0; x < w; x++, out += 4) {
+      const u = x / (w - 1),
+        z = 1 + g * u + k * v;
+      const sx = Math.min(sw - 1, Math.max(0, (a.x + ax * u + bx * v) / z)),
+        sy = Math.min(sh - 1, Math.max(0, (a.y + ay * u + by * v) / z));
+      const ix = Math.floor(sx),
+        iy = Math.floor(sy),
+        fx = sx - ix,
+        fy = sy - iy;
+      const p = 4 * (iy * sw + ix),
+        q = ix + 1 < sw ? p + 4 : p,
+        row = iy + 1 < sh ? sw * 4 : 0;
+      for (let ch = 0; ch < 3; ch++)
+        dst[out + ch] =
+          (1 - fy) * (src[p + ch] * (1 - fx) + src[q + ch] * fx) +
+          fy * (src[p + row + ch] * (1 - fx) + src[q + row + ch] * fx);
+      dst[out + 3] = 255;
     }
-    ctx.drawImage(imageBitmap, 0, 0, imageBitmap.width, imageBitmap.height);
-    const src = cv.imread(tempCanvas);
-    
-    console.log('[IMAGE_PROCESSOR] Punti ricevuti dall\'utente:', userPoints);
-    console.log('[IMAGE_PROCESSOR] Dimensioni ImageBitmap:', { width: imageBitmap.width, height: imageBitmap.height });
-    
-    // Ordina i punti per ottenere [top-left, top-right, bottom-right, bottom-left]
-    const points = [...userPoints].sort((a, b) => a.y - b.y);
-    const [p1, p2, p3, p4] = points;
-    const topPoints = [p1, p2].sort((a,b) => a.x - b.x);
-    const bottomPoints = [p3, p4].sort((a,b) => a.x - b.x);
-    const sortedPoints = [topPoints[0], topPoints[1], bottomPoints[1], bottomPoints[0]];
-    
-    console.log('[IMAGE_PROCESSOR] Punti dopo ordinamento:', sortedPoints);
-    console.log('[IMAGE_PROCESSOR] Ordine punti: [top-left, top-right, bottom-right, bottom-left]');
-
-    const widthA = Math.hypot(sortedPoints[2].x - sortedPoints[3].x, sortedPoints[2].y - sortedPoints[3].y);
-    const widthB = Math.hypot(sortedPoints[1].x - sortedPoints[0].x, sortedPoints[1].y - sortedPoints[0].y);
-    const maxWidth = Math.max(widthA, widthB);
-
-    const heightA = Math.hypot(sortedPoints[1].x - sortedPoints[2].x, sortedPoints[1].y - sortedPoints[2].y);
-    const heightB = Math.hypot(sortedPoints[0].x - sortedPoints[3].x, sortedPoints[0].y - sortedPoints[3].y);
-    const maxHeight = Math.max(heightA, heightB);
-    
-    console.log('[IMAGE_PROCESSOR] Dimensioni calcolate:', { 
-      widthA: Math.round(widthA), 
-      widthB: Math.round(widthB), 
-      maxWidth: Math.round(maxWidth),
-      heightA: Math.round(heightA), 
-      heightB: Math.round(heightB), 
-      maxHeight: Math.round(maxHeight)
-    });
-
-    const destCoords = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, maxWidth, 0, maxWidth, maxHeight, 0, maxHeight]);
-    const srcCoords = cv.matFromArray(4, 1, cv.CV_32FC2, [sortedPoints[0].x, sortedPoints[0].y, sortedPoints[1].x, sortedPoints[1].y, sortedPoints[2].x, sortedPoints[2].y, sortedPoints[3].x, sortedPoints[3].y]);
-
-    const transformMatrix = cv.getPerspectiveTransform(srcCoords, destCoords);
-    const warped = new cv.Mat();
-    const dsize = new cv.Size(maxWidth, maxHeight);
-    cv.warpPerspective(src, warped, transformMatrix, dsize, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar());
-
-    const canvas = document.createElement('canvas');
-    cv.imshow(canvas, warped);
-    const resultUrl = canvas.toDataURL('image/jpeg');
-    
-    // Pulisci i Mat di OpenCV per liberare memoria
-    src.delete(); warped.delete(); transformMatrix.delete(); srcCoords.delete(); destCoords.delete();
-
-    return resultUrl;
-  } catch (e) {
-    console.error("Errore nell'elaborazione OpenCV:", e);
-    throw new Error("Errore durante la correzione della prospettiva dell'immagine.");
   }
-};
-
-declare global {
-    interface Window {
-        cv: any;
-    }
+  ctx.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/jpeg", 0.9);
 }

@@ -1,11 +1,12 @@
-import React, { useRef } from 'react';
-import type { ProcessedPage } from '../types';
+import React, { useRef, useState } from 'react';
+import type { Point, ProcessedPage } from '../types';
+import { PageCamera } from './PageCamera';
 import { PlusCircleIcon, Trash2Icon } from './IconComponents';
 
 interface PageGalleryProps {
   pages: ProcessedPage[];
   maxPages: number;
-  onFileSelect: (file: File) => void;
+  onFileSelect: (file: File, outline?: Point[]) => void;
   onRemovePage: (id: string) => void;
   disabled: boolean;
   isProcessing: boolean;
@@ -13,6 +14,7 @@ interface PageGalleryProps {
 
 export const PageGallery: React.FC<PageGalleryProps> = ({ pages, maxPages, onFileSelect, onRemovePage, disabled, isProcessing }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [camera, setCamera] = useState(false);
 
   const handleAddClick = () => {
     if (pages.length >= maxPages) return;
@@ -51,7 +53,7 @@ export const PageGallery: React.FC<PageGalleryProps> = ({ pages, maxPages, onFil
       ))}
 
       {!isAtLimit && (
-        <div className="aspect-[3/4]">
+        <div className="aspect-[3/4] flex flex-col gap-2">
           <input
             type="file"
             ref={fileInputRef}
@@ -61,7 +63,7 @@ export const PageGallery: React.FC<PageGalleryProps> = ({ pages, maxPages, onFil
             disabled={disabled || isProcessing}
           />
           <button
-            onClick={handleAddClick}
+            onClick={() => setCamera(true)}
             disabled={disabled || isProcessing}
             className="w-full h-full border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center text-slate-500 hover:border-green-500 hover:text-green-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             aria-label="Aggiungi pagina"
@@ -77,10 +79,13 @@ export const PageGallery: React.FC<PageGalleryProps> = ({ pages, maxPages, onFil
             ) : (
               <>
                 <PlusCircleIcon className="w-8 h-8 mb-1" />
-                <span className="font-medium text-center text-sm">Aggiungi Pagina</span>
+                <span className="font-medium text-center text-sm">Scansiona pagina</span>
               </>
             )}
           </button>
+          <button className="text-sm font-bold text-teal-800 py-2 underline" disabled={disabled || isProcessing} onClick={handleAddClick}>Carica una foto</button>
+          {camera && <PageCamera onClose={() => setCamera(false)} onImport={() => { setCamera(false); handleAddClick(); }}
+            onCapture={(file,outline) => { setCamera(false); onFileSelect(file,outline); }} />}
         </div>
       )}
       

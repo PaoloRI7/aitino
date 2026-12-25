@@ -28,6 +28,82 @@ async function openUpload(page: Page, count = 1) {
   ).toBeVisible();
 }
 
+test("attesa e partita condividono la stessa richiesta AI", async ({page}, info) => {
+  let calls = 0, finish!: () => void;
+  const result = new Promise<void>(resolve => {finish = resolve;});
+  await page.route('**/api/study', async route => {
+    calls++;
+    await result;
+    await route.fulfill({json:{content:{title:'Scienze',summary:'Una lezione di scienze.',fullText:'Scienze',keyPoints:[],quiz:[],flashcards:[]}}});
+  });
+  await openUpload(page);
+  await page.getByRole('button',{name:'Studia Ora'}).click();
+  await expect(page.getByText('Elaborazione in corso')).toBeVisible();
+  const track = page.getByRole('button',{name:'Salta sulla pista'});
+  await expect(track).toHaveCount(0);
+  const play = page.getByRole('button',{name:'Gioca mentre aspetti'});
+  await play.click(); await expect(track).toBeFocused();
+  await track.press('Space');
+  await track.screenshot({path:info.outputPath('pista.png')});
+  await page.getByRole('button',{name:'Esci dal gioco'}).click();
+  await expect(track).toHaveCount(0);
+  await play.click();
+  await expect(page.getByRole('button',{name:'Rigioca'})).toBeVisible({timeout:12000});
+  await page.getByRole('button',{name:'Rigioca'}).click();
+  await expect(track).toBeFocused();
+  finish();
+  await page.getByRole('button',{name:'Apri il materiale'}).click();
+  await expect(page.getByRole('button',{name:'Salva Sessione'})).toBeVisible();
+  expect(calls).toBe(1);
+});
+
+test("scanner: contorno dal video, rifinitura e salvataggio senza rete", async ({page}) => {
+  await page.addInitScript(() => {
+    const frame = document.createElement('canvas');
+    frame.width=480; frame.height=360;
+    const ctx=frame.getContext('2d')!;
+    const paint=()=>{ctx.fillStyle='#222';ctx.fillRect(0,0,480,360);
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(90,35);ctx.lineTo(410,65);ctx.lineTo(380,324);ctx.lineTo(65,296);ctx.fill();};
+    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
+      const stream=frame.captureStream(8);paint();
+      const interval=setInterval(()=>{if (stream.active) paint(); else clearInterval(interval);},120);
+      return stream;
+    }});
+  });
+  await openUpload(page,0);
+  await page.getByRole('button',{name:'Aggiungi pagina'}).click();
+  await expect(page.getByText('Bordi trovati. Puoi scattare.')).toBeVisible();
+  await page.getByRole('button',{name:'Scatta',exact:true}).click();
+  const handles = page.locator('svg circle[cy][cx][fill="white"]');
+  await expect(handles).toHaveCount(4);
+  const first=handles.first(), box=await first.boundingBox();
+  expect(Number(await first.getAttribute('cx'))).toBeGreaterThan(70);
+  await page.mouse.move(box!.x+box!.width/2,box!.y+box!.height/2);
+  await page.mouse.down(); await page.mouse.move(box!.x+box!.width/2+8,box!.y+box!.height/2+6); await page.mouse.up();
+  await page.getByRole('button',{name:/Conferma e Continua/}).click();
+  await expect(page.getByAltText('Pagina scansionata')).toBeVisible();
+});
+
+test("fotocamera negata: importa una foto senza contorno e conferma la pagina intera", async ({page}) => {
+  await page.addInitScript(() => Object.defineProperty(navigator.mediaDevices,'getUserMedia',{
+    value:async()=>{throw new DOMException('Non consentito','NotAllowedError');}
+  }));
+  await openUpload(page,0);
+  await page.getByRole('button',{name:'Aggiungi pagina'}).click();
+  await expect(page.getByText(/Fotocamera non disponibile/)).toBeVisible();
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'Scegli foto'}).click();
+  const chooser=await choosing;
+  const image=await page.evaluate(()=>{
+    const c=document.createElement('canvas'); c.width=120;c.height=180;
+    const ctx=c.getContext('2d')!;ctx.fillStyle='white';ctx.fillRect(0,0,120,180);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await chooser.setFiles({name:'foglio.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+  await page.getByRole('button',{name:/Conferma e Continua/}).click();
+  await expect(page.getByAltText('Pagina scansionata')).toBeVisible();
+});
+
 test("401: nessun retry automatico, le pagine restano e si può accedere", async ({
   page,
 }) => {

@@ -1,0 +1,98 @@
+import { lazy, Suspense, useState } from "react";
+import { aitinoLibro } from "../assets/images";
+
+const Runner = lazy(() =>
+  import("./MiniGame").then((m) => ({ default: m.MiniGame })),
+);
+
+export function StudyWait({
+  ready,
+  onOpen,
+}: {
+  ready: boolean;
+  onOpen(): void;
+}) {
+  const [playing, setPlaying] = useState(false);
+  return (
+    <section className="flex-1 overflow-auto bg-teal-50 p-4 sm:p-8">
+      <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-lg">
+        <div className="bg-teal-950 px-6 py-3 text-xs tracking-widest font-bold uppercase text-teal-100">
+          Il laboratorio di AiTino
+        </div>
+        <div className="p-5 sm:p-8">
+          <div className="flex flex-wrap items-center gap-5">
+            {!playing && (
+              <img
+                src={aitinoLibro}
+                className="w-28 sm:w-40 aspect-square object-contain"
+                alt="AiTino legge il suo libro"
+              />
+            )}
+            <div role="status" className="flex-1 min-w-[12rem]">
+              <span className="text-xs font-bold uppercase tracking-widest text-teal-700">
+                {ready ? "Materiale pronto" : "Elaborazione in corso"}
+              </span>
+              <h2 className="mt-1 text-2xl sm:text-3xl font-bold text-teal-950">
+                {ready ? "È ora di studiare!" : "AiTino prepara la tua lezione"}
+              </h2>
+              <p className="mt-2 text-slate-600">
+                {ready
+                  ? "Il tuo materiale è pronto da aprire."
+                  : "Dalle tue pagine nasceranno un riassunto, le flashcard e un quiz."}
+              </p>
+            </div>
+          </div>
+          {!ready && (
+            <div aria-hidden="true" className="mt-5 flex gap-1.5">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  style={{ animationDelay: `${i * 200}ms` }}
+                  className="h-1.5 w-10 rounded-full bg-teal-500 motion-safe:animate-pulse"
+                />
+              ))}
+            </div>
+          )}
+          {ready && (
+            <button
+              onClick={onOpen}
+              className="mt-4 rounded-full bg-teal-800 px-6 py-3 font-bold text-white"
+            >
+              Apri il materiale
+            </button>
+          )}
+          <div className="mt-6 border-t border-teal-100 pt-5">
+            {playing ? (
+              <>
+                <Suspense fallback={<p>Preparo la pista…</p>}>
+                  <Runner />
+                </Suspense>
+                <button
+                  onClick={() => setPlaying(false)}
+                  className="mt-4 underline font-semibold text-teal-800"
+                >
+                  Esci dal gioco
+                </button>
+              </>
+            ) : !ready ? (
+              <>
+                <h3 className="font-bold text-teal-950">
+                  Una partita mentre aspetti?
+                </h3>
+                <p className="mb-3 text-sm text-slate-600">
+                  Puoi anche restare qui. L’AI continua in entrambi i casi.
+                </p>
+                <button
+                  onClick={() => setPlaying(true)}
+                  className="rounded-full bg-amber-300 text-slate-950 px-6 py-3 font-bold hover:bg-amber-200"
+                >
+                  Gioca mentre aspetti
+                </button>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

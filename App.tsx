@@ -4,7 +4,8 @@ import { Header } from './components/Header';
 import { PageGallery } from './components/PageGallery';
 import { StudyAids } from './components/StudyAids';
 import { Loader } from './components/Loader';
-import { MiniGame } from './components/MiniGame';
+import { StudyWait } from './components/StudyWait';
+import { pageOutline } from './services/pageOutline';
 import { processImageWithCorners } from './services/imageProcessor';
 import { AiRequestError, generateStudyAids, startChatSession, sendChatMessage, endChatSession, DEFAULT_STUDY_PAGES, fetchStudyPageLimit } from './services/aiService';
 import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
@@ -32,7 +33,7 @@ import {
   setupPageRefreshWarning 
 } from './services/sessionPersistence';
 import { analytics } from './services/analytics';
-import { logoAitino, dinoAitino } from './assets/images';
+import { logoAitino } from './assets/images';
 
 
 type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admin';
@@ -40,6 +41,7 @@ type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admi
 interface ImageToCrop {
     url: string;
     bitmap: ImageBitmap;
+    points: Point[];
 }
 
 const MAX_FILE_SIZE_MB = 20;
@@ -294,7 +296,7 @@ export default function App() {
     if (error.status === 401) setRejectedToken(session?.access_token ?? null);
   }, [session?.access_token]);
 
-  const handleFileSelect = useCallback(async (file: File) => {
+  const handleFileSelect = useCallback(async (file: File, outline?: Point[]) => {
     if (imageToCrop) imageToCrop.bitmap.close();
     setImageToCrop(null);
     setIsProcessing(true);
@@ -313,7 +315,10 @@ export default function App() {
 
     try {
         const resizedImage = await resizeImage(file, 1280);
-        setImageToCrop(resizedImage);
+        const {bitmap} = resizedImage;
+        const corners = outline ?? pageOutline(bitmap, bitmap.width, bitmap.height) ??
+          [{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+        setImageToCrop({...resizedImage, points: corners.map(p => ({x:p.x*(bitmap.width-1), y:p.y*(bitmap.height-1)}))});
         analytics.trackUserInteraction('file_upload_success', 'image_file', 'upload');
     } catch (e) {
         const errorMessage = e instanceof Error ? e.message : "Impossibile caricare l'immagine.";
@@ -841,7 +846,7 @@ export default function App() {
         renderSplashView()
       ) : (
         <>
-            {imageToCrop && <CornerSelector imageUrl={imageToCrop.url} onConfirm={handleCropConfirm} onCancel={handleCropCancel} />}
+            {imageToCrop && <CornerSelector imageUrl={imageToCrop.url} initialPoints={imageToCrop.points} onConfirm={handleCropConfirm} onCancel={handleCropCancel} />}
             
             {!imageToCrop && (
                 <>
@@ -854,12 +859,7 @@ export default function App() {
                     />
                     <main className="flex-1 relative z-10 overflow-hidden flex flex-col pb-20">
                         {isAIProcessing ? (
-                        <MiniGame 
-                          message="Sto leggendo le pagine"
-                          description="Mentre aspetti, divertiti con questo mini-gioco!"
-                          isProcessingComplete={isProcessingComplete}
-                          customCharacterSvg={dinoAitino}
-                          onGameComplete={() => {
+                        <StudyWait ready={isProcessingComplete} onOpen={() => {
                             setIsAIProcessing(false);
                             setIsProcessingComplete(false);
                           }}

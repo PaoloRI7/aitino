@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Point } from "../types";
+import { validCorners } from "../services/imageProcessor";
 
 interface CornerSelectorProps {
   imageUrl: string;
+  initialPoints: Point[];
   onConfirm: (points: Point[]) => void;
   onCancel: () => void;
 }
@@ -11,11 +13,12 @@ type Box = { left: number; top: number; width: number; height: number };
 
 export const CornerSelector: React.FC<CornerSelectorProps> = ({
   imageUrl,
+  initialPoints,
   onConfirm,
   onCancel,
 }) => {
   // Punti in coordinate IMMAGINE (pixel del bitmap passato al processor)
-  const [points, setPoints] = useState<Point[]>([]);
+  const [points, setPoints] = useState<Point[]>(initialPoints);
   const [error, setError] = useState<string | null>(null);
   const [isShaking, setIsShaking] = useState(false);
 
@@ -116,10 +119,10 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
 
   // Reset punti quando cambia immagine
   useEffect(() => {
-    setPoints([]);
+    setPoints(initialPoints);
     setError(null);
     // renderedBox ricalcolato a onload
-  }, [imageUrl]);
+  }, [imageUrl, initialPoints]);
 
   // ---------------------------------------------------------------------------
   // Mapping coordinate: eventi -> coordinate IMMAGINE usando SVG CTM
@@ -166,7 +169,7 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
   const handleRadiusImageUnits = useMemo(() => {
     if (!naturalSize.w || !renderedBox.width) return 10;
     const pxToImg = naturalSize.w / renderedBox.width;
-    return 10 * pxToImg;
+    return 22 * pxToImg;
   }, [naturalSize.w, renderedBox.width]);
 
   const pickHandleIndex = (ev: React.PointerEvent | PointerEvent): number | null => {
@@ -206,9 +209,10 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
     computeRenderedBox(); // se ridimensioni finestra durante il drag
     const p = eventToImagePoint(e);
     if (!p) return;
+    const index = draggingIndexRef.current;
     setPoints((prev) => {
       const next = prev.slice();
-      next[draggingIndexRef.current as number] = p;
+      next[index] = p;
       return next;
     });
   };
@@ -232,7 +236,8 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
       setTimeout(() => setIsShaking(false), 500);
       return;
     }
-    onConfirm(points); // già in coordinate immagine
+    if (!validCorners(points)) { setError("I bordi non devono incrociarsi. Sposta i pallini o riparti dalla selezione manuale."); return; }
+    onConfirm(points);
   };
 
   const handleReset = () => {
@@ -249,9 +254,9 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
     <div className="flex flex-col h-full">
       {/* Header - Solo titolo e istruzioni */}
       <div className="flex flex-col items-center gap-2 mb-3">
-        <h2 className="text-xl font-bold text-gray-800">Seleziona i 4 angoli del documento</h2>
+        <h2 className="text-xl font-bold text-gray-800">Rifinisci gli angoli della pagina</h2>
         <div className="text-sm text-gray-600 text-center bg-blue-50 px-4 py-2 rounded-lg border border-blue-200">
-          <span className="font-semibold">💡 Suggerimento:</span> Clicca/tocca i 4 angoli in ordine (alto-sinistra, alto-destra, basso-destra, basso-sinistra). Trascina i pallini per rifinire la selezione.
+          {points.length === 4 ? 'Trascina i pallini sui bordi del foglio oppure conferma il ritaglio.' : 'Tocca i quattro angoli partendo da quello in alto a sinistra, in senso orario.'}
         </div>
       </div>
 
@@ -281,12 +286,14 @@ export const CornerSelector: React.FC<CornerSelectorProps> = ({
             width: renderedBox.width,
             height: renderedBox.height,
             pointerEvents: "auto",
+            touchAction: "none",
           }}
           // viewBox = dimensioni naturali -> coordinate SVG == coordinate immagine
           viewBox={`0 0 ${naturalSize.w || 1} ${naturalSize.h || 1}`}
           onPointerDown={onSvgPointerDown}
           onPointerMove={onSvgPointerMove}
           onPointerUp={onSvgPointerUp}
+          onPointerCancel={onSvgPointerUp}
         >
           {/* Poligono */}
           {points.length >= 2 && (
