@@ -39,7 +39,7 @@ const Runner = lazy(() =>
   import('./components/MiniGame').then((m) => ({ default: m.MiniGame })),
 );
 
-type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admin' | 'game';
+type MainView = 'splash' | 'upload' | 'studying' | 'library' | 'credits' | 'admin' | 'game' | 'wait';
 
 interface ImageToCrop {
     url: string;
@@ -385,6 +385,7 @@ export default function App() {
     analytics.trackStudyAction('study_session_start');
 
     setIsAIProcessing(true);
+    navigateTo('wait');
     setIsProcessingComplete(false);
     setLocalError(null);
     setStudyError(null);
@@ -403,7 +404,6 @@ export default function App() {
       startChatSession(fullText);
       setChatHistory([]);
       
-      navigateTo('studying');
       setIsProcessingComplete(true);
       analytics.trackStudyAction('study_content_generated');
     } catch (e) {
@@ -411,6 +411,7 @@ export default function App() {
       rememberAiError(failure);
       setStudyError(failure);
       setIsAIProcessing(false);
+      setMainView(view => view === 'wait' || view === 'game' ? 'upload' : view);
     } finally {
       studyRunning.current = false;
     }
@@ -781,23 +782,32 @@ export default function App() {
       <div className="text-center">
         <h2 className="text-3xl md:text-4xl font-extrabold text-slate-800 mb-1">Carica le pagine e studia più veloce con Aitino.</h2>
         <p className="text-slate-600 max-w-2xl mx-auto mb-4">Carica le foto delle tue pagine. AiTino le trasformerà in potenti strumenti di studio!</p>
-        <button
-          onClick={() => navigateTo('game')}
-          className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-br from-amber-400 to-orange-500 text-white font-bold rounded-full shadow-lg shadow-amber-500/30 hover:shadow-xl hover:-translate-y-0.5 transition-all"
-        >
-          🎮 Gioca alla Biblioteca sospesa
-        </button>
       </div>
       <div className="mb-6"><PageGallery pages={processedPages} maxPages={maxPages} onFileSelect={handleFileSelect} onRemovePage={handleRemovePage} disabled={isLoading || isAIProcessing} isProcessing={isProcessing} /></div>
       
       {processedPages.length > 0 && (
         <div className="text-center">
+          {isAIProcessing ? (
+            <button onClick={() => navigateTo('wait')} className="rounded-full bg-teal-800 px-6 py-3 font-bold text-white">
+              {isProcessingComplete ? 'Materiale pronto: torna alla lezione' : 'Torna all’elaborazione'}
+            </button>
+          ) : (
           <button onClick={handleStartStudy} disabled={loading || isLoading || isAIProcessing || isProcessing || !!retryAt || studyError?.status === 400 || studyError?.status === 413} className="px-10 py-4 text-lg bg-gradient-to-br from-green-400 to-teal-500 text-white font-bold rounded-full shadow-xl shadow-green-500/30 hover:shadow-2xl hover:from-green-500 hover:to-teal-600 transition-all transform hover:-translate-y-1 focus:-translate-y-1 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none disabled:transform-none disabled:cursor-not-allowed">
             {studyError?.status === 401 && needsLogin ? 'Accedi per studiare' : studyError && studyError.status !== 401 ? 'Riprova' : `Studia Ora (${processedPages.length} ${processedPages.length === 1 ? 'pagina' : 'pagine'})`}
           </button>
+          )}
         </div>
       )}
+      {studyContent && !isAIProcessing && (
+        <button className="mt-3 self-center font-bold text-teal-800 underline" onClick={() => navigateTo('studying')}>Riapri il materiale di studio</button>
+      )}
       <div className="mt-6 text-center text-slate-500"><span>Aitino è un progetto di Martina Russolillo e Paolo Russolillo</span></div>
+      <div className="mt-5 border-t border-slate-200 pt-4 text-center">
+        <button onClick={() => navigateTo('game')}
+          className="rounded-full bg-amber-100 px-6 py-3 font-bold text-amber-950 transition-colors hover:bg-amber-200">
+          Gioca alla Biblioteca sospesa
+        </button>
+      </div>
     </>
   );
 
@@ -861,6 +871,12 @@ export default function App() {
             {!imageToCrop && (
                 <>
                     <Header 
+                        onHome={() => {
+                          if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+                          setIsUserMenuOpen(false);
+                          if (isProcessingComplete) setIsAIProcessing(false);
+                          navigateTo('upload');
+                        }}
                         onUserClick={handleMenuClick}
                         isLoggedIn={!!user}
                         userPoints={user ? stars : 0}
@@ -868,10 +884,11 @@ export default function App() {
                         onRegisterClick={() => setAuthView('register')}
                     />
                     <main className="flex-1 relative z-10 overflow-hidden flex flex-col pb-20">
-                        {isAIProcessing ? (
-                        <StudyWait ready={isProcessingComplete} onOpen={() => {
+                        {mainView === 'wait' || (mainView === 'game' && isAIProcessing) ? (
+                        <StudyWait initiallyPlaying={mainView === 'game'} ready={isProcessingComplete} onOpen={() => {
                             setIsAIProcessing(false);
                             setIsProcessingComplete(false);
+                            navigateTo('studying');
                           }}
                         />
                         ) : isLoading ? (
@@ -910,6 +927,7 @@ export default function App() {
                                 )}
                                 <button
                                 onClick={handleStartNewSession}
+                                disabled={isAIProcessing}
                                 className="flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm text-sm text-slate-700 font-semibold rounded-full shadow-md hover:bg-white hover:shadow-lg transition-all transform hover:scale-105"
                                 aria-label="Inizia una nuova sessione di studio"
                                 >

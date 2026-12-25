@@ -256,6 +256,8 @@ function hero(c: Brush, s: Run, reduced: boolean) {
 }
 
 export function scenePainter(c: Brush, reduced: boolean) {
+  const sprite = new Image();
+  sprite.src = "/media/dino_aitino.svg";
   const skies = palettes.map((p) => {
     const grad = c.createLinearGradient(0, 0, 0, floor);
     grad.addColorStop(0, p[0]);
@@ -424,7 +426,19 @@ export function scenePainter(c: Brush, reduced: boolean) {
       c.arc(HERO, floor - s.lift - 22, 34, 0, Math.PI * 2);
       c.stroke();
     }
-    hero(c, s, reduced);
+    if (sprite.complete && sprite.naturalWidth) {
+      const step = reduced || s.jumps ? 0 : Math.sin(s.distance * 0.055);
+      c.save();
+      c.translate(HERO, floor - s.lift - Math.abs(step) * 2);
+      c.rotate(reduced ? 0 : s.jumps ? Math.max(-0.12, Math.min(0.1, -s.vy / 3500)) : step * 0.045);
+      c.scale(1 - step * 0.018, 1 + step * 0.018);
+      c.shadowColor = "#f9e8b9";
+      c.shadowBlur = 2;
+      c.drawImage(sprite, -30, -50, 56, 51);
+      c.restore();
+    } else {
+      hero(c, s, reduced);
+    }
     if (s.time - s.flash < 0.35) {
       c.strokeStyle = `rgba(255,255,255,${1 - (s.time - s.flash) / 0.35})`;
       c.lineWidth = 4;

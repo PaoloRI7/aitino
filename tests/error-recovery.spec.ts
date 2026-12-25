@@ -28,6 +28,23 @@ async function openUpload(page: Page, count = 1) {
   ).toBeVisible();
 }
 
+test("Gioca segue lo studio e il logo torna alla home conservando le pagine", async ({ page }) => {
+  await openUpload(page);
+  const play = page.getByRole('button', { name: 'Gioca alla Biblioteca sospesa' });
+  const study = page.getByRole('button', { name: 'Studia Ora' });
+  await expect(play).toBeVisible();
+  expect((await play.boundingBox())!.y).toBeGreaterThan((await study.boundingBox())!.y);
+  await play.click();
+  await expect(page.getByRole('button', { name: 'Salta sulla pista' })).toBeVisible();
+  const home = page.getByRole('link', { name: 'AiTino: torna alla home' });
+  await expect(home).toHaveAttribute('href', '/');
+  await expect.poll(() => home.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await home.focus();
+  await home.press('Enter');
+  await expect(study).toBeVisible();
+  await expect(page.getByAltText('Pagina scansionata')).toBeVisible();
+});
+
 test("attesa e partita condividono la stessa richiesta AI", async ({page}, info) => {
   let calls = 0, finish!: () => void;
   const result = new Promise<void>(resolve => {finish = resolve;});

@@ -8,7 +8,7 @@ viewBox="0 0 3975.89 4133.79"
  <defs>
   <style type="text/css">
    <![CDATA[
-    .fil0 {fill:#0D1129}
+    .fil0 {fill:url(#velluto)}
     .fil6 {fill:#0D1229}
     .fil14 {fill:#0E101A}
     .fil11 {fill:#13152B}
@@ -16,15 +16,18 @@ viewBox="0 0 3975.89 4133.79"
     .fil10 {fill:#322E57}
     .fil4 {fill:#34315A}
     .fil12 {fill:#35325C}
-    .fil1 {fill:#51418F}
+    .fil1 {fill:url(#feltro)}
     .fil5 {fill:#613F2E}
     .fil2 {fill:#B9B4D9}
     .fil7 {fill:#EB6B78}
     .fil9 {fill:#FED600}
-    .fil3 {fill:#FFD200}
+    .fil3 {fill:url(#luce)}
     .fil8 {fill:#FFD400}
    ]]>
   </style>
+  <radialGradient id="velluto" cx=".78" cy=".22" r=".85"><stop stop-color="#46405f"/><stop offset=".52" stop-color="#24243e"/><stop offset="1" stop-color="#0d1129"/></radialGradient>
+  <linearGradient id="feltro" x1="1" x2="0" y2="1"><stop stop-color="#b59de5"/><stop offset=".52" stop-color="#765bb2"/><stop offset="1" stop-color="#41316f"/></linearGradient>
+  <radialGradient id="luce" cx=".4" cy=".33" r=".76"><stop stop-color="#fff6bc"/><stop offset=".55" stop-color="#ffdb52"/><stop offset="1" stop-color="#efaa27"/></radialGradient>
  </defs>
  <g id="Livello_x0020_1">
   <metadata id="CorelCorpID_0Corel-Layer"/>

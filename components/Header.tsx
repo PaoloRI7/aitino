@@ -3,6 +3,7 @@ import { UserIcon, StarIcon } from './IconComponents';
 import { AiTinoCharacter } from './AiTinoCharacter';
 
 interface HeaderProps {
+  onHome: () => void;
   onUserClick: () => void;
   isLoggedIn: boolean;
   userPoints?: number;
@@ -78,6 +79,7 @@ const MobileAuthMenu: React.FC<{
 };
 
 export const Header: React.FC<HeaderProps> = ({ 
+  onHome,
   onUserClick, 
   isLoggedIn, 
   userPoints = 0, 
@@ -88,7 +90,13 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="relative z-20 bg-gradient-to-r from-teal-500 to-cyan-500 text-white shadow-md">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
-          <div className="flex items-center gap-2">
+          <a href="/" aria-label="AiTino: torna alla home"
+            onClick={event => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onHome();
+            }}
+            className="flex items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
             <AiTinoCharacter variant="logo" size={44} title="AiTino" className="drop-shadow-lg" />
             <span
               className="text-2xl font-bold tracking-widest text-white drop-shadow-lg"
@@ -96,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               AiTINO
             </span>
-          </div>
+          </a>
           
           {isLoggedIn ? (
             // Utente loggato: icona utente + contatore punti

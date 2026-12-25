@@ -115,3 +115,14 @@
 .animate-pulse-grow { animation: pulse-grow 2.5s infinite; }
 
 .animate-cauldron-bob { animation: cauldron-bob 3s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .aitino-illustration {
+    transform-origin: 50% 88%;
+    animation: aitino-respiro 4s ease-in-out infinite;
+  }
+  @keyframes aitino-respiro {
+    0%, 100% { transform: rotate(-1deg); }
+    50% { transform: translateY(-1.4%) rotate(1deg); }
+  }
+}

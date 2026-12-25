@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AiTinoCharacter } from "./AiTinoCharacter";
 
 const Runner = lazy(() =>
@@ -8,17 +8,26 @@ const Runner = lazy(() =>
 export function StudyWait({
   ready,
   onOpen,
+  initiallyPlaying = false,
 }: {
   ready: boolean;
   onOpen(): void;
+  initiallyPlaying?: boolean;
 }) {
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(initiallyPlaying);
   const [dismissed, setDismissed] = useState(false);
   // Un nuovo ciclo di elaborazione ripropone la domanda a fine lavoro.
   useEffect(() => {
     if (!ready) setDismissed(false);
   }, [ready]);
   const blocked = ready && playing && !dismissed;
+  const readyDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = readyDialog.current;
+    if (!blocked || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [blocked]);
   return (
     <section className="flex-1 overflow-auto bg-teal-50 p-4 sm:p-8">
       <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-lg">
@@ -102,12 +111,11 @@ export function StudyWait({
         </div>
       </div>
       {blocked && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
+          <dialog
+            ref={readyDialog}
+            onCancel={event => event.preventDefault()}
             aria-labelledby="study-ready-title"
-            className="w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl animate-fade-in-fast"
+            className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl backdrop:bg-slate-950/70"
           >
             <div className="flex justify-center">
               <AiTinoCharacter variant="wand" size={120} />
@@ -136,8 +144,7 @@ export function StudyWait({
                 Continua a giocare
               </button>
             </div>
-          </div>
-        </div>
+          </dialog>
       )}
     </section>
   );

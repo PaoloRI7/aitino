@@ -8,19 +8,22 @@ viewBox="0 0 8948.49 10603.32"
  <defs>
   <style type="text/css">
    <![CDATA[
-    .fil0 {fill:#12132A}
+    .fil0 {fill:url(#velluto)}
     .fil10 {fill:#2B2446}
     .fil4 {fill:#3C3360}
-    .fil1 {fill:#4F3382}
+    .fil1 {fill:url(#viola)}
     .fil8 {fill:#6948A2}
     .fil3 {fill:#7D4D2C}
     .fil9 {fill:#9D6233}
     .fil2 {fill:#C1B6D5}
-    .fil6 {fill:#EBD6B5}
+    .fil6 {fill:url(#pergamena)}
     .fil5 {fill:#F6F6F6}
     .fil7 {fill:#FCCB14}
    ]]>
   </style>
+  <radialGradient id="velluto" cx=".32" cy=".24" r=".86"><stop stop-color="#393654"/><stop offset=".56" stop-color="#202039"/><stop offset="1" stop-color="#101126"/></radialGradient>
+  <linearGradient id="viola" x2=".9" y2=".8"><stop stop-color="#9577cd"/><stop offset=".52" stop-color="#614294"/><stop offset="1" stop-color="#39265e"/></linearGradient>
+  <linearGradient id="pergamena" x2=".8" y2="1"><stop stop-color="#fff5d9"/><stop offset="1" stop-color="#dfc095"/></linearGradient>
  </defs>
  <g id="Livello_x0020_1">
   <metadata id="CorelCorpID_0Corel-Layer"/>
