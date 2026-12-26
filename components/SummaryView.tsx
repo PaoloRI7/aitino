@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { AudioPlayer } from './AudioPlayer';
 import { CheckIcon, HighlightIcon, SaveIcon, Trash2Icon } from './IconComponents';
 import type { Point } from '../types';
@@ -6,6 +6,7 @@ import type { Point } from '../types';
 import { boldParts, cleanSavedSummary, formatSummary } from '../utils/studyFormatting';
 
 interface SummaryViewProps {
+  allowAudio: boolean;
   summary: string;
   summaryHtml?: string;
   keyPoints: string[];
@@ -29,7 +30,7 @@ const getTextNodes = (node: Node): Node[] => {
 };
 
 
-export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, audioUrl }) => {
+export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, keyPoints, onUpdateSummary, audioUrl, allowAudio }) => {
   const formattedSummary = useMemo(
     () => (summaryHtml && cleanSavedSummary(summaryHtml)) || formatSummary(summary),
     [summary, summaryHtml],
@@ -38,20 +39,13 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
   const [isHighlighting, setIsHighlighting] = useState(false);
   const [highlightPath, setHighlightPath] = useState<Point[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
-  const isDrawingRef = useRef(false);
-
-  useEffect(() => {
-    // Gestisce il caso in cui l'utente rilascia il mouse fuori dalla finestra
-    const handleGlobalPointerUp = () => {
-        if (isDrawingRef.current) {
-            handlePointerUp();
-        }
-    };
-    window.addEventListener('pointerup', handleGlobalPointerUp);
-    return () => {
-        window.removeEventListener('pointerup', handleGlobalPointerUp);
-    };
-  }, []);
+  const stroke = useRef<{ id: number; points: Point[]; drawing: boolean } | null>(null);
+  const dragged = useRef(false);
+  const resetStroke = () => {
+    stroke.current = null;
+    setIsHighlighting(false);
+    setHighlightPath([]);
+  };
 
   const getPoint = (e: React.PointerEvent<HTMLDivElement>): Point | null => {
     if (!summaryRef.current) return null;
@@ -63,28 +57,35 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!highlightMode) return;
-      isDrawingRef.current = true;
-      setIsHighlighting(true);
+      if (!highlightMode || !e.isPrimary || e.button !== 0) return;
+      dragged.current = false;
       const point = getPoint(e);
-      if (point) setHighlightPath([point]);
+      if (point) stroke.current = { id: e.pointerId, points: [point], drawing: false };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!highlightMode || !isDrawingRef.current) return;
+      const active = stroke.current;
+      if (!highlightMode || !active || active.id !== e.pointerId) return;
       const point = getPoint(e);
-      if (point) setHighlightPath(prev => [...prev, point]);
+      if (!point) return;
+      if (!active.drawing) {
+        const dx = Math.abs(point.x - active.points[0].x), dy = Math.abs(point.y - active.points[0].y);
+        if (Math.max(dx, dy) < 7) return;
+        dragged.current = true;
+        if (e.pointerType === 'touch' && dy >= dx) { resetStroke(); return; }
+        active.drawing = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setIsHighlighting(true);
+      }
+      active.points.push(point);
+      setHighlightPath([...active.points]);
   };
 
-  const handlePointerUp = () => {
-      if (!highlightMode || !isDrawingRef.current || highlightPath.length < 2) {
-          isDrawingRef.current = false;
-          setIsHighlighting(false);
-          setHighlightPath([]);
-          return;
-      }
-
-      isDrawingRef.current = false;
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+      const active = stroke.current;
+      if (!active || active.id !== e.pointerId) return;
+      resetStroke();
+      if (!highlightMode || !active.drawing) return;
 
       const summaryElement = summaryRef.current;
       if (!summaryElement) return;
@@ -116,7 +117,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
               const wordRects = range.getClientRects();
 
               for (const rect of Array.from(wordRects)) {
-                  const pathIntersects = highlightPath.some(p => {
+                  const pathIntersects = active.points.some(p => {
                       const viewX = p.x + summaryRect.left;
                       const viewY = p.y + summaryRect.top;
                       return viewX >= rect.left && viewX <= rect.right && viewY >= rect.top && viewY <= rect.bottom;
@@ -198,7 +199,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
   };
   
   const handleContentClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!highlightMode) return;
+    if (!highlightMode || dragged.current) return;
     const target = e.target as HTMLElement;
 
     if (target.tagName === 'MARK' && target.closest('.prose')) {
@@ -251,7 +252,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
             >
               {highlightMode ? <SaveIcon className="w-5 h-5" /> : <HighlightIcon className="w-5 h-5" />}
             </button>
-            <AudioPlayer key={summary} text={summary} audioUrl={audioUrl} />
+            <AudioPlayer key={summary} text={summary} audioUrl={audioUrl} allowAudio={allowAudio} />
           </div>
         </div>
         
@@ -262,7 +263,7 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
           <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 mb-4 animate-fade-in-fast flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-sm text-center sm:text-left">
                 <p className="font-semibold">Modalità evidenziatore attiva.</p>
-                <p>Trascina sul testo per evidenziare. Clicca su un'area evidenziata per rimuoverla.</p>
+                <p>Trascina lungo una riga per evidenziare, in verticale per scorrere. Tocca un segno per rimuoverlo.</p>
             </div>
              <div className="flex items-center gap-2 flex-shrink-0">
                 <button 
@@ -294,8 +295,10 @@ export const SummaryView: React.FC<SummaryViewProps> = ({ summary, summaryHtml, 
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onClick={highlightMode ? undefined : handleContentClick}
-            className={`prose prose-slate max-w-none text-slate-600 leading-relaxed ${highlightMode ? 'cursor-default touch-none' : ''}`}
+            onPointerCancel={resetStroke}
+            onLostPointerCapture={e => { if (e.target === e.currentTarget) resetStroke(); }}
+            onClick={handleContentClick}
+            className={`prose prose-slate max-w-none text-slate-600 leading-relaxed ${highlightMode ? 'select-none touch-pan-y cursor-crosshair' : ''}`}
             dangerouslySetInnerHTML={{ __html: formattedSummary }}
           />
         </div>

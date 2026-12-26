@@ -29,13 +29,13 @@ export function StudyWait({
     return () => dialog.close();
   }, [blocked]);
   return (
-    <section className="flex-1 overflow-auto bg-teal-50 p-4 sm:p-8">
+    <section className={`flex-1 overflow-auto bg-teal-50 ${playing ? 'px-2 py-1' : 'p-4 sm:p-8'}`}>
       <div className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-teal-200 bg-white shadow-lg">
-        <div className="bg-teal-950 px-6 py-3 text-xs tracking-widest font-bold uppercase text-teal-100">
+        <div hidden={playing} className="bg-teal-950 px-6 py-3 text-xs tracking-widest font-bold uppercase text-teal-100">
           Il laboratorio di AiTino
         </div>
-        <div className="p-5 sm:p-8">
-          <div className="flex flex-wrap items-center gap-5">
+        <div className={playing ? 'p-1 text-center' : 'p-5 sm:p-8'}>
+          <div className={playing ? 'sr-only' : 'flex flex-wrap items-center gap-5'}>
             {!playing && (
               <AiTinoCharacter
                 variant="book"
@@ -58,7 +58,7 @@ export function StudyWait({
               </p>
             </div>
           </div>
-          {!ready && (
+          {!ready && !playing && (
             <div aria-hidden="true" className="mt-5 flex gap-1.5">
               {[0, 1, 2].map((i) => (
                 <span
@@ -77,7 +77,7 @@ export function StudyWait({
               Apri il materiale
             </button>
           )}
-          <div className="mt-6 border-t border-teal-100 pt-5">
+          <div className={playing ? '' : 'mt-6 border-t border-teal-100 pt-5'}>
             {playing ? (
               <>
                 <Suspense fallback={<p>Preparo la pista…</p>}>
@@ -85,7 +85,7 @@ export function StudyWait({
                 </Suspense>
                 <button
                   onClick={() => setPlaying(false)}
-                  className="mt-4 underline font-semibold text-teal-800"
+                  className="min-h-11 underline font-semibold text-teal-800"
                 >
                   Esci dal gioco
                 </button>

@@ -356,6 +356,7 @@ export const server = createServer(async (req, res) => {
         return send(res, 200, {
           role: me.role,
           maxPages: limits.maxPages,
+          allowAudio: limits.allowAudio,
           perUser: limits.perUser,
           counts: settings.counts,
         });
@@ -366,6 +367,8 @@ export const server = createServer(async (req, res) => {
         throw new AppError(403, "Origine non consentita.");
       const user = await actor(req);
       const limits = roleLimits(user);
+      if (path === "/api/speech" && limits.allowAudio !== true)
+        throw new AppError(403, "La generazione audio non è attiva per il tuo piano.", 0, "AUDIO_DISABLED");
       const input = await body(req);
       if (path === "/api/study") {
         const parsed = studyRequest.parse(input);

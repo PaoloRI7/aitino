@@ -464,6 +464,14 @@ export const AdminView: React.FC<AdminViewProps> = ({ onClose }) => {
                 {ROLE_NAMES.map((role) => (
                   <div key={role} className="grid sm:grid-cols-2 gap-4 border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
                     <p className="sm:col-span-2 font-semibold text-slate-700">{ROLE_LABELS[role]}</p>
+                    <label className="sm:col-span-2 flex items-center gap-3 py-2">
+                      <input type="checkbox" checked={draft?.roles[role].allowAudio === true}
+                        onChange={e => {
+                          const allowAudio = e.currentTarget.checked;
+                          setDraft(prev => prev ? { ...prev, roles: { ...prev.roles, [role]: { ...prev.roles[role], allowAudio } } } : prev);
+                        }} />
+                      Consenti la generazione audio · {ROLE_LABELS[role]}
+                    </label>
                     <NumberField
                       label="Pagine per caricamento"
                       hint="Numero massimo di pagine per singolo studio (1-10)."

@@ -3,11 +3,12 @@ import { PlayIcon, PauseIcon } from './IconComponents';
 import { voiceService } from '../services/voiceService';
 
 interface AudioPlayerProps {
+  allowAudio: boolean;
   text: string;
   audioUrl?: string; // URL dell'audio salvato (opzionale)
 }
 
-export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
+export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl, allowAudio }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState(false); // Nuovo stato per tracciare la generazione audio
@@ -250,7 +251,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
       
       // Se l'errore è su un audio salvato da sessione (probabilmente cancellato da Supabase),
       // prova a rigenerare l'audio
-      if (isFromSavedSession) {
+      if (isFromSavedSession && allowAudio) {
         console.log('[AudioPlayer] Audio salvato non disponibile, tentativo di rigenerazione...');
         try {
           const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '');
@@ -295,6 +296,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ text, audioUrl }) => {
     await audio.play();
   };
 
+  if (!allowAudio && !audioUrl) return <span className="text-xs text-slate-500">Generazione audio non abilitata</span>;
   return (
     <div className="flex items-center gap-2">
       <button

@@ -11,7 +11,7 @@ const FALLBACK_EMOJIS = ['📘', '✨', '🔬', '🧠', '📐', '🌍', '🎨', 
 export const DEFAULT_STUDY_PAGES = 4;
 const MAX_STUDY_IMAGE_LENGTH = 2_800_000;
 
-export async function fetchStudyPageLimit(accessToken?: string, signal?: AbortSignal): Promise<number | null> {
+export async function fetchStudyPermissions(accessToken?: string, signal?: AbortSignal) {
   try {
     const timeout = AbortSignal.timeout(8_000);
     const response = await fetch('/api/me', {
@@ -21,7 +21,7 @@ export async function fetchStudyPageLimit(accessToken?: string, signal?: AbortSi
     if (!response.ok) return null;
     const data = await response.json();
     return Number.isInteger(data?.maxPages) && data.maxPages >= 1 && data.maxPages <= 10
-      ? data.maxPages : null;
+      ? { maxPages: Number(data.maxPages), allowAudio: data.allowAudio === true } : null;
   } catch {
     return null;
   }

@@ -8,6 +8,7 @@ import { ActiveTab } from './BottomNavBar';
 
 
 interface StudyAidsProps {
+  allowAudio: boolean;
   content: StudyContent;
   activeTab: ActiveTab;
   chatHistory: ChatMessage[];
@@ -19,6 +20,7 @@ interface StudyAidsProps {
 
 export const StudyAids: React.FC<StudyAidsProps> = ({ 
   content, 
+  allowAudio,
   activeTab, 
   chatHistory, 
   onSendMessage, 
@@ -32,6 +34,7 @@ export const StudyAids: React.FC<StudyAidsProps> = ({
       case 'summary':
         return <SummaryView 
                   summary={content.summary} 
+                  allowAudio={allowAudio}
                   summaryHtml={content.summaryHtml} 
                   keyPoints={content.keyPoints} 
                   onUpdateSummary={onUpdateSummary}

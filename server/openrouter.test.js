@@ -458,8 +458,12 @@ test("dashboard settings validate prompts, counts, and role limits", () => {
   });
   assert.equal(next.prompts.study, "Nuovo prompt {{quiz}}");
   assert.deepEqual(next.counts, { quiz: 8, flashcards: 10, keyPoints: 6 });
-  assert.deepEqual(next.roles.free, { maxPages: 2, perUser: 5 });
-  assert.deepEqual(next.roles.premium, { maxPages: 10, perUser: 100 });
+  assert.deepEqual(next.roles.free, { maxPages: 2, perUser: 5, allowAudio: true });
+  assert.deepEqual(next.roles.premium, { maxPages: 10, perUser: 100, allowAudio: true });
+  const restricted = normalizeSettings({ roles: { free: { allowAudio: false } } }, next);
+  assert.equal(normalizeSettings({}, restricted).roles.free.allowAudio, false);
+  assert.equal(restricted.roles.premium.allowAudio, true);
+  assert.throws(() => normalizeSettings({ roles: { free: { allowAudio: "false" } } }));
   // Un aggiornamento parziale mantiene le altre sezioni sui valori correnti.
   assert.deepEqual(next.limits, defaultSettings().limits);
   assert.throws(

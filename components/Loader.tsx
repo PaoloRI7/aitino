@@ -26,7 +26,7 @@ export const Loader: React.FC<LoaderProps> = ({ message, description }) => {
           variant="logo"
           size={72}
           title="AiTino Logo"
-          className="absolute z-10 animate-bounce"
+            className="absolute z-10 motion-safe:animate-bounce"
         />
         {sparkles.map((s, i) => (
           <div

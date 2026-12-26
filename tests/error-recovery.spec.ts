@@ -35,7 +35,10 @@ test("Gioca segue lo studio e il logo torna alla home conservando le pagine", as
   await expect(play).toBeVisible();
   expect((await play.boundingBox())!.y).toBeGreaterThan((await study.boundingBox())!.y);
   await play.click();
-  await expect(page.getByRole('button', { name: 'Salta sulla pista' })).toBeVisible();
+  await expect(page.getByRole('application', { name: 'Percorso della biblioteca' })).toBeVisible();
+  if (test.info().project.name === 'mobile') {
+    await page.screenshot({path: `${process.env.TEMP}/aitino-biblioteca-verticale.png`});
+  }
   const home = page.getByRole('link', { name: 'AiTino: torna alla home' });
   await expect(home).toHaveAttribute('href', '/');
   await expect.poll(() => home.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -56,11 +59,11 @@ test("attesa e partita condividono la stessa richiesta AI", async ({page}, info)
   await openUpload(page);
   await page.getByRole('button',{name:'Studia Ora'}).click();
   await expect(page.getByText('Elaborazione in corso')).toBeVisible();
-  const track = page.getByRole('button',{name:'Salta sulla pista'});
+  const track = page.getByRole('application',{name:'Percorso della biblioteca'});
   await expect(track).toHaveCount(0);
   const play = page.getByRole('button',{name:'Gioca mentre aspetti'});
   await play.click(); await expect(track).toBeFocused();
-  await track.press('Space');
+  await track.press('ArrowLeft');
   await track.screenshot({path:info.outputPath('pista.png')});
   await page.getByRole('button',{name:'Esci dal gioco'}).click();
   await expect(track).toHaveCount(0);
@@ -75,6 +78,35 @@ test("attesa e partita condividono la stessa richiesta AI", async ({page}, info)
   await page.getByRole('button',{name:'Vai allo studio'}).click();
   await expect(page.getByRole('button',{name:'Salva Sessione'})).toBeVisible();
   expect(calls).toBe(1);
+});
+
+test("nel riassunto lo swipe verticale scorre e quello orizzontale evidenzia", async ({page}, info) => {
+  test.skip(info.project.name !== 'mobile', 'Gesto touch della versione mobile');
+  await page.addInitScript(() => localStorage.setItem('aitino_current_session', JSON.stringify({
+    processedPages:[], studyContent:{title:'Lettura',summary:Array(80).fill('Le stelle illuminano il cielo.').join('\n\n'),
+      fullText:'Le stelle', flashcards:[], quiz:[], keyPoints:[]},chatHistory:[],activeTab:'summary',timestamp:Date.now()
+  })));
+  await page.route('**/api/me',route=>route.fulfill({json:{maxPages:4,allowAudio:false}}));
+  await page.goto('/');
+  await expect(page.getByText('Generazione audio non abilitata')).toBeVisible();
+  await page.getByRole('button',{name:'Attiva modalità evidenziatore'}).click();
+  const prose=page.locator('.prose'), first=prose.locator('p').first();
+  await first.scrollIntoViewIfNeeded();
+  const rect=(await first.boundingBox())!;
+  const cdp=await page.context().newCDPSession(page);
+  const swipe=async (x:number,y:number,dx:number,dy:number)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(let n=1;n<=12;n++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*n/12,y:y+dy*n/12}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  const y=Math.min(575,Math.max(rect.y+120,340));
+  await swipe(rect.x+60,y,2,-120);
+  await expect.poll(async ()=>(await first.boundingBox())!.y).toBeLessThan(rect.y-20);
+  await expect(prose.locator('mark')).toHaveCount(0);
+  await first.scrollIntoViewIfNeeded();
+  const line=(await first.boundingBox())!;
+  await swipe(line.x+3,line.y+line.height/2,90,0);
+  await expect(prose.locator('mark').first()).toBeVisible();
 });
 
 test("scanner: contorno dal video, rifinitura e salvataggio senza rete", async ({page}) => {

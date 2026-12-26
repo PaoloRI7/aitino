@@ -13,6 +13,7 @@ export interface ModelOption {
 }
 
 export interface RoleLimits {
+  allowAudio: boolean;
   maxPages: number;
   perUser: number;
 }

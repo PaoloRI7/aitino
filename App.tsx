@@ -8,7 +8,7 @@ import { Loader } from './components/Loader';
 import { StudyWait } from './components/StudyWait';
 import { pageOutline } from './services/pageOutline';
 import { processImageWithCorners } from './services/imageProcessor';
-import { AiRequestError, generateStudyAids, startChatSession, sendChatMessage, endChatSession, DEFAULT_STUDY_PAGES, fetchStudyPageLimit } from './services/aiService';
+import { AiRequestError, generateStudyAids, startChatSession, sendChatMessage, endChatSession, DEFAULT_STUDY_PAGES, fetchStudyPermissions } from './services/aiService';
 import type { ChatMessage, StudyContent, ProcessedPage, Point, StudySession } from './types';
 import { PlusCircleIcon, SaveIcon } from './components/IconComponents';
 import { CornerSelector } from './components/CornerSelector';
@@ -76,7 +76,7 @@ export default function App() {
   
   const [processedPages, setProcessedPages] = useState<ProcessedPage[]>([]);
   const accessToken = session?.access_token;
-  const [pageLimit, setPageLimit] = useState<{ token?: string; maxPages: number }>();
+  const [pageLimit, setPageLimit] = useState<{ token?: string; maxPages: number; allowAudio: boolean }>();
   const maxPages = pageLimit && pageLimit.token === accessToken ? pageLimit.maxPages : DEFAULT_STUDY_PAGES;
   const [studyContent, setStudyContent] = useState<StudyContent | null>(null);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
@@ -130,8 +130,8 @@ export default function App() {
   useEffect(() => {
     if (loading) return;
     const controller = new AbortController();
-    fetchStudyPageLimit(accessToken, controller.signal).then((limit) => {
-      if (!controller.signal.aborted && limit !== null) setPageLimit({ token: accessToken, maxPages: limit });
+    fetchStudyPermissions(accessToken, controller.signal).then((limits) => {
+      if (!controller.signal.aborted) setPageLimit(limits ? { token: accessToken, ...limits } : undefined);
     });
     return () => controller.abort();
   }, [accessToken, loading, mainView]);
@@ -814,6 +814,7 @@ export default function App() {
   const renderStudyView = () => (
     studyContent ?
       <StudyAids 
+        allowAudio={!!pageLimit && pageLimit.token === accessToken && pageLimit.allowAudio}
         content={studyContent} 
         activeTab={activeTab}
         chatHistory={chatHistory} 
@@ -883,7 +884,7 @@ export default function App() {
                         onLoginClick={() => setAuthView('login')}
                         onRegisterClick={() => setAuthView('register')}
                     />
-                    <main className="flex-1 relative z-10 overflow-hidden flex flex-col pb-20">
+                    <main className={`flex-1 min-h-0 relative z-10 overflow-hidden flex flex-col ${mainView === 'game' || mainView === 'wait' ? '' : 'pb-20'}`}>
                         {mainView === 'wait' || (mainView === 'game' && isAIProcessing) ? (
                         <StudyWait initiallyPlaying={mainView === 'game'} ready={isProcessingComplete} onOpen={() => {
                             setIsAIProcessing(false);
@@ -897,7 +898,7 @@ export default function App() {
                           description="Attendere prego..."
                         />
                         ) : mainView === 'game' ? (
-                            <section className="flex-1 overflow-auto p-4 sm:p-8">
+                            <section className="flex-1 overflow-auto px-2 py-1">
                                 <div className="mx-auto max-w-2xl">
                                     <button
                                         onClick={goBack}

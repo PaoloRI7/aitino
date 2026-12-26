@@ -122,6 +122,8 @@ function playTextWithBrowser(text: string): Promise<void> {
   });
 }
 
+class AudioAccessDenied extends Error {}
+
 class VoiceService {
   private readonly apiUrl = '/api/speech';
   private audioCache = new Map<string, string>(); // Cache per gli URL audio pre-generati
@@ -195,9 +197,11 @@ class VoiceService {
       });
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403)
+          throw new AudioAccessDenied("Generazione audio non autorizzata.");
         // Se il servizio vocale non è disponibile (quota, non configurato, errore proxy),
         // usa la sintesi vocale del browser per non lasciare l'utente senza audio.
-        if ([401, 403, 404, 405, 429, 502, 503, 504].includes(response.status)) {
+        if ([404, 405, 429, 502, 503, 504].includes(response.status)) {
           console.warn(`[VoiceService] API vocale non disponibile (${response.status}). Utilizzo sintesi vocale del browser.`);
           this.apiUnavailable = true; // Marca l'API come non disponibile
           return await this.synthesizeWithBrowserFallback(text.trim());
@@ -223,6 +227,7 @@ class VoiceService {
       console.log('[VoiceService] Audio generato con successo tramite API esterna');
       return audioBlob;
     } catch (error) {
+      if (error instanceof AudioAccessDenied) throw error;
       // Se è un errore di rete o di configurazione, usa il fallback al browser
       if (error instanceof TypeError || (error instanceof Error && error.message.includes('Failed to fetch'))) {
         console.warn('[VoiceService] Errore di rete. Utilizzo sintesi vocale del browser.');
@@ -411,9 +416,8 @@ class VoiceService {
       }
     }
     
-    // Se non è in cache o il recupero è fallito, genera nuovo audio
-    console.log('[VoiceService] Audio non in cache, generazione necessaria');
-    return await this.synthesizeText(cleanText);
+    // Salvare una lezione non deve avviare una nuova generazione.
+    return null;
   }
 
   /**

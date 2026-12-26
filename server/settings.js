@@ -31,8 +31,8 @@ export function defaultSettings(overrides = {}) {
     prompts: { study: STUDY_PROMPT, chat: CHAT_PROMPT },
     counts: { quiz: 5, flashcards: 6, keyPoints: 4 },
     roles: {
-      free: { maxPages: 4, perUser: 12 },
-      premium: { maxPages: 8, perUser: 60 },
+      free: { maxPages: 4, perUser: 12, allowAudio: true },
+      premium: { maxPages: 8, perUser: 60, allowAudio: true },
     },
   };
   return {
@@ -135,6 +135,10 @@ export function normalizeSettings(patch, base = defaultSettings()) {
   const roles = {};
   for (const role of ROLE_NAMES) {
     roles[role] = {};
+    const audio = source.roles?.[role]?.allowAudio;
+    if (audio !== undefined && typeof audio !== "boolean")
+      throw new AppError(400, `Permesso audio non valido per ${role}.`);
+    roles[role].allowAudio = audio ?? base.roles[role].allowAudio;
     for (const [key, range] of Object.entries(ROLE_LIMITS))
       roles[role][key] = boundedInteger(
         `${role}.${key}`,

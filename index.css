@@ -116,13 +116,43 @@
 
 .animate-cauldron-bob { animation: cauldron-bob 3s ease-in-out infinite; }
 
+.library-voyage {
+  --ink: #14192f; --paper: #fff1d4; --gold: #f7d186;
+  position: relative; isolation: isolate; margin: auto; overflow: hidden;
+  width: min(100%, 29rem, calc((100dvh - 9.5rem) * .62));
+  aspect-ratio: 3/5; color: var(--paper); background: var(--ink);
+  border-radius: 18px; box-shadow: 0 8px 30px #17213d38;
+}
+.library-voyage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.library-voyage :focus-visible { outline: 3px solid var(--gold); outline-offset: -4px; }
+.voyage-hud,.voyage-controls { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; }
+.voyage-hud { top: 0; padding: .8rem 1rem 1.6rem; pointer-events: none; background: linear-gradient(var(--ink),transparent); }
+.voyage-hud strong,.voyage-end h3 { font-family: Fredoka, sans-serif; font-size: clamp(1rem,4vw,1.35rem); }
+.voyage-hud small,.voyage-end small { display: block; color: var(--gold); font-variant-numeric: tabular-nums; }
+.voyage-feedback { position:absolute; top:15%; width:100%; text-align:center; color:#ffedba; font-weight:800; text-shadow:0 1px 4px #131521; pointer-events:none; }
+.voyage-controls { bottom:0; padding: .5rem .8rem max(.6rem,env(safe-area-inset-bottom)); gap:.3rem; background:linear-gradient(transparent,#12172cec); font-size:.85rem; font-weight:bold; }
+.voyage-controls button,.voyage-end button { min-width:48px; min-height:44px; border-radius:14px; color:var(--ink); background:var(--gold); font-weight:800; }
+.voyage-controls button { font-size:1.4rem; }
+.voyage-end { position:absolute; inset:0; display:grid; place-items:center; text-align:center; background:#111627b8; padding:1rem; }
+.voyage-end>div { background:var(--ink); border:1px solid #a78b63; padding:1.5rem; border-radius:16px; }
+.voyage-end button { margin-top:.8rem; padding:0 1.5rem; }
+
 @media (prefers-reduced-motion: no-preference) {
   .aitino-illustration {
     transform-origin: 50% 88%;
-    animation: aitino-respiro 4s ease-in-out infinite;
+    animation: aitino-saluto 3s ease-in-out infinite;
   }
-  @keyframes aitino-respiro {
-    0%, 100% { transform: rotate(-1deg); }
-    50% { transform: translateY(-1.4%) rotate(1deg); }
+  .aitino-book { animation-name: aitino-lettura; }
+  .aitino-wand { animation-duration: 2.2s; transform-origin: 28% 90%; }
+  @keyframes aitino-saluto {
+    0%, 68%, 100% { transform: none; }
+    20% { transform: translateY(-10%) rotate(-9deg) scale(1.04); }
+    38% { transform: translateY(-5%) rotate(7deg); }
+    55% { transform: translateY(1%) scale(1.06,.94); }
+  }
+  @keyframes aitino-lettura {
+    0%, 100% { transform: rotate(-5deg); }
+    40% { transform: translateY(-7%) rotate(5deg); }
+    68% { transform: translateY(2%) rotate(2deg) scale(.98,1.03); }
   }
 }
