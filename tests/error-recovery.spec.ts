@@ -36,16 +36,39 @@ test("Gioca segue lo studio e il logo torna alla home conservando le pagine", as
   expect((await play.boundingBox())!.y).toBeGreaterThan((await study.boundingBox())!.y);
   await play.click();
   await expect(page.getByRole('application', { name: 'Percorso della biblioteca' })).toBeVisible();
+  await expect(page.getByRole('button', {name:'Salta', exact:true})).toBeVisible();
+  await expect(page.getByRole('button', {name:'Magia', exact:true})).toBeVisible();
   if (test.info().project.name === 'mobile') {
     await page.screenshot({path: `${process.env.TEMP}/aitino-biblioteca-verticale.png`});
   }
   const home = page.getByRole('link', { name: 'AiTino: torna alla home' });
   await expect(home).toHaveAttribute('href', '/');
-  await expect.poll(() => home.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(home.locator('svg[role="img"] .rig-eyes')).toBeVisible();
   await home.focus();
   await home.press('Enter');
   await expect(study).toBeVisible();
   await expect(page.getByAltText('Pagina scansionata')).toBeVisible();
+});
+
+test("si superano le prime due barriere con salto e magia senza cambiare corsia", async ({page}, info) => {
+  await openUpload(page);
+  await page.clock.install({time:new Date("2026-01-01T12:00:00Z")});
+  await page.clock.pauseAt(new Date("2026-01-01T12:00:02Z"));
+  await page.getByRole("button",{name:"Gioca alla Biblioteca sospesa"}).click();
+  const track = page.getByRole("application");
+  await expect(track).toBeFocused();
+  await page.clock.runFor(2500);
+  await expect(page.getByText("Salta ora!")).toBeVisible();
+  if (info.project.name === "mobile") await page.getByRole("button",{name:"Salta",exact:true}).tap();
+  else await track.press("Space");
+  await page.clock.runFor(600);
+  await expect(page.getByText("Sigillo: lancia una magia!")).toBeVisible();
+  if (info.project.name === "mobile") await page.getByRole("button",{name:"Magia",exact:true}).tap();
+  else await track.press("f");
+  await page.clock.runFor(150);
+  await expect(page.getByText("Sigillo spezzato!")).toBeVisible();
+  await page.clock.runFor(1500);
+  await expect(page.getByRole("button",{name:"Rigioca"})).toHaveCount(0);
 });
 
 test("attesa e partita condividono la stessa richiesta AI", async ({page}, info) => {

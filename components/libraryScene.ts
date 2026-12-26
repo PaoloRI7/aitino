@@ -1,4 +1,4 @@
-import type { Item, Run } from "./libraryRun";
+import { jumpHeight, type Item, type Run } from "./libraryRun";
 
 type Brush = CanvasRenderingContext2D;
 export const WIDTH = 360,
@@ -145,7 +145,8 @@ export function scenePainter(c: Brush, reduced: boolean) {
     const mid = 180 - s.x * 7;
     const project = (z: number) => 12 / (12 + z);
     const pos = (lane: number, k: number) => mid + (lane - s.x) * 113 * k;
-    const y = (k: number) => horizon + 354 * k;
+    const lift = jumpHeight(s);
+    const y = (k: number) => horizon + (354 + lift * (reduced ? 8 : 60)) * k;
     c.fillStyle = sky;
     c.fillRect(0, 0, 360, 600);
     for (let i = 0; i < 38; i++) {
@@ -215,10 +216,29 @@ export function scenePainter(c: Brush, reduced: boolean) {
         c.restore();
       }
     }
-    // La bacchetta in primo piano indica il punto di vista, non una quarta corsia.
+    const pulse = 1 - (s.time - s.castAt) / .26;
+    if (pulse > 0) {
+      const k = project(Math.max(0,s.beamAt - s.distance));
+      const tx = pos(s.beamLane,k), ty = y(k) - 32*k;
+      c.save();
+      c.globalAlpha = pulse;
+      c.strokeStyle = "#91fff0";
+      c.lineWidth = 2 + 3*pulse;
+      c.beginPath();
+      c.moveTo(222,524);
+      c.quadraticCurveTo(195,430,tx,ty);
+      c.stroke();
+      if (s.shattered) {
+        for (let i=0;i<6;i++) {
+          const a=i*Math.PI/3, r=(1-pulse)*35*k;
+          star(c,tx+Math.cos(a)*r,ty+Math.sin(a)*r,3*k,"#ffd5e9");
+        }
+      }
+      c.restore();
+    }
     c.save();
     c.translate(258, 572 + (reduced ? 0 : Math.sin(s.distance * 0.58) * 2.5));
-    c.rotate(-0.53);
+    c.rotate(-0.53 - Math.max(0,pulse)*.28 - lift*.12);
     c.fillStyle = "#674857";
     c.fillRect(-5, -47, 10, 108);
     c.fillStyle = "#dbac66";

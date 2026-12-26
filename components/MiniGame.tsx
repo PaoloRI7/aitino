@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { advance, makeRun, steer, type Run } from "./libraryRun";
+import { advance, cast, jump, makeRun, steer, type Run } from "./libraryRun";
 import { HEIGHT, WIDTH, scenePainter } from "./libraryScene";
 
 function readout(s: Run) {
   const meters = Math.floor(s.distance);
+  const ahead = s.rows[0]?.pieces.find(p => p.lane === s.lane)?.kind;
+  const gap = (s.rows[0]?.at ?? Infinity) - s.distance;
   return {
     meters,
     points: meters + s.bonus,
     lost: s.lost,
     lane: s.lane,
     stars: s.stars,
+    hint: ahead === "books" ? (gap/s.speed <= .65 ? "Salta ora!" : "Libri in arrivo")
+      : ahead === "crystal" ? (gap <= 32 ? "Sigillo: lancia una magia!" : "Sigillo in arrivo")
+      : ahead === "ink" ? "Calderone: cambia corsia!" : "",
     notice: s.lost || s.noticeUntil > s.time ? s.notice : "",
     power: [
       s.shield && "Scudo",
@@ -79,21 +84,28 @@ export function MiniGame({ paused = false }: { paused?: boolean }) {
   function move(dir: number) {
     if (run.current && !paused) steer(run.current, dir);
   }
+  function action(fn: (s: Run) => void) {
+    if (run.current && !paused) fn(run.current);
+  }
   return (
-    <section aria-label="La biblioteca sospesa" className="library-voyage">
+    <section aria-label="La biblioteca sospesa" className="library-voyage"
+      onKeyDown={e => {
+        if (paused || hud.lost || (e.code === "Space" && e.target !== surface.current)) return;
+        const keys: Record<string, () => void> = {
+          ArrowLeft: () => move(-1), KeyA: () => move(-1),
+          ArrowRight: () => move(1), KeyD: () => move(1),
+          ArrowUp: () => action(jump), Space: () => action(jump), KeyF: () => action(cast),
+        };
+        if (!keys[e.code]) return;
+        e.preventDefault();
+        if (!e.repeat) keys[e.code]();
+      }}>
       <canvas
         ref={surface}
         role="application"
         aria-label="Percorso della biblioteca"
         aria-describedby="run-controls"
         tabIndex={0}
-        onKeyDown={(e) => {
-          if (["ArrowLeft", "ArrowRight", "KeyA", "KeyD"].includes(e.code)) {
-            e.preventDefault();
-            if (!e.repeat)
-              move(["ArrowLeft", "KeyA"].includes(e.code) ? -1 : 1);
-          }
-        }}
         onPointerDown={(e) => {
           if (!paused && e.isPrimary && e.button === 0) {
             startX.current = e.clientX;
@@ -132,20 +144,18 @@ export function MiniGame({ paused = false }: { paused?: boolean }) {
       {!hud.lost && (
         <>
           <div className="voyage-feedback" aria-live="polite">
-            {hud.notice || hud.power}
+            {hud.hint || hud.notice || hud.power}
           </div>
+          <p id="run-controls" className="voyage-guide">Scorri per cambiare corsia · ↑ salta · F magia</p>
           <div className="voyage-controls">
             <button aria-label="Corsia a sinistra" onClick={() => move(-1)}>
               ←
             </button>
-            <div id="run-controls">
-              {hud.meters < 35
-                ? "Scorri o usa le frecce"
-                : `Corsia ${hud.lane + 2} di 3`}
-            </div>
             <button aria-label="Corsia a destra" onClick={() => move(1)}>
               →
             </button>
+            <button className="voyage-action" onClick={() => action(jump)}>Salta</button>
+            <button className="voyage-action spell" onClick={() => action(cast)}>Magia</button>
           </div>
         </>
       )}

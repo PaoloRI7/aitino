@@ -133,26 +133,29 @@
 .voyage-controls { bottom:0; padding: .5rem .8rem max(.6rem,env(safe-area-inset-bottom)); gap:.3rem; background:linear-gradient(transparent,#12172cec); font-size:.85rem; font-weight:bold; }
 .voyage-controls button,.voyage-end button { min-width:48px; min-height:44px; border-radius:14px; color:var(--ink); background:var(--gold); font-weight:800; }
 .voyage-controls button { font-size:1.4rem; }
+.voyage-controls .voyage-action { flex:1; font-size:1rem; background:#a0efe1; }
+.voyage-controls .spell { background:#ddc6ff; }
+.voyage-controls button:active { transform:scale(.96); }
+.voyage-guide { position:absolute; inset:auto 0 calc(max(.6rem,env(safe-area-inset-bottom)) + 46px); text-align:center; pointer-events:none; font-size:.72rem; color:white; text-shadow:0 1px 3px #151329; }
 .voyage-end { position:absolute; inset:0; display:grid; place-items:center; text-align:center; background:#111627b8; padding:1rem; }
 .voyage-end>div { background:var(--ink); border:1px solid #a78b63; padding:1.5rem; border-radius:16px; }
 .voyage-end button { margin-top:.8rem; padding:0 1.5rem; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .aitino-illustration {
-    transform-origin: 50% 88%;
-    animation: aitino-saluto 3s ease-in-out infinite;
-  }
-  .aitino-book { animation-name: aitino-lettura; }
-  .aitino-wand { animation-duration: 2.2s; transform-origin: 28% 90%; }
-  @keyframes aitino-saluto {
-    0%, 68%, 100% { transform: none; }
-    20% { transform: translateY(-10%) rotate(-9deg) scale(1.04); }
-    38% { transform: translateY(-5%) rotate(7deg); }
-    55% { transform: translateY(1%) scale(1.06,.94); }
-  }
-  @keyframes aitino-lettura {
-    0%, 100% { transform: rotate(-5deg); }
-    40% { transform: translateY(-7%) rotate(5deg); }
-    68% { transform: translateY(2%) rotate(2deg) scale(.98,1.03); }
-  }
+  .rig-live .rig-head { transform-origin:48px 77px; animation:rig-nod 3s ease-in-out infinite; }
+  .rig-live .rig-hat { transform-origin:44px 38px; animation:rig-nod 3s ease-in-out -.18s infinite reverse; }
+  .rig-live .rig-eyes { transform-box:fill-box; transform-origin:center; animation:rig-blink 4s infinite; }
+  .rig-live .rig-tail { transform-origin:40px 94px; animation:rig-wave 1.4s ease-in-out infinite alternate; }
+  .rig-live .rig-arm { transform-origin:62px 90px; animation:rig-cast 2s ease-in-out infinite; }
+  .rig-live .rig-glint { animation:rig-twinkle 2s infinite; }
+  .rig-live .rig-page { transform-origin:48px 95px; animation:rig-turn 3s ease-in-out infinite; }
+  .rig-live.rig-dino .rig-foot { animation:rig-step .52s ease-in-out infinite alternate; }
+  .rig-live.rig-dino .other { animation-delay:-.52s; }
+  @keyframes rig-nod { 0%,85%,100% { transform:none; } 35% { transform:rotate(-5deg); } 59% { transform:translateY(2px) rotate(3deg); } }
+  @keyframes rig-blink { 0%,46%,52%,100% { transform:scaleY(1); } 49% { transform:scaleY(.08); } }
+  @keyframes rig-wave { from { transform:rotate(-12deg); } to { transform:rotate(16deg); } }
+  @keyframes rig-cast { 0%,75%,100% { transform:rotate(6deg); } 40% { transform:rotate(-19deg); } 52% { transform:rotate(12deg); } }
+  @keyframes rig-twinkle { 0%,43%,85%,100% { opacity:.1; } 54% { opacity:1; } }
+  @keyframes rig-turn { 0%,40%,100% { transform:none; } 74%,85% { transform:scaleX(-.82) skewY(-7deg); } }
+  @keyframes rig-step { to { transform:translate(3px,-5px); } }
 }
